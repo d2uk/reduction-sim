@@ -37,14 +37,11 @@
   });
   var touch = matchMedia('(pointer: coarse)').matches;
   $('about').href = 'help.html?joint=' + JOINT_ID;
-  // 합병증 위험 끄기는 터치 화면에서만. 관절을 바꾸면 페이지를 새로 읽으므로 선택을 저장함(저장이 막힌 브라우저에서는 켜진 채 시작)
+  // 합병증 위험 끄기. 관절을 바꾸면 페이지를 새로 읽으므로 선택을 저장함(저장이 막힌 브라우저에서는 켜진 채 시작)
   var riskEl = $('riskOn');
-  if (touch) {
-    $('riskL').hidden = false;
-    try { riskEl.checked = localStorage.getItem('riskOn') !== '0'; } catch (e) {}
-    riskEl.onchange = function () { $('riskR').hidden = !riskEl.checked; try { localStorage.setItem('riskOn', riskEl.checked ? '1' : '0'); } catch (e) {} };
-    riskEl.onchange();
-  }
+  try { riskEl.checked = localStorage.getItem('riskOn') !== '0'; } catch (e) {}
+  riskEl.onchange = function () { $('riskR').hidden = !riskEl.checked; try { localStorage.setItem('riskOn', riskEl.checked ? '1' : '0'); } catch (e) {} };
+  riskEl.onchange();
   // 키보드: 좌우로 끄는 자세, 상하로 끄는 자세, 나머지 순서
   var keyMap = {}, names = [];
   function showKeys() { // 글쇠, 막대 방향, 막대 양 끝의 이름을 함께 맞춤
@@ -137,10 +134,10 @@
     mesh.geometry.attributes.color.needsUpdate = true;
     return out;
   }
-  // 회전 [자세, 축, 원본 각도] 목록 → 쿼터니언
+  // 회전 [자세, 축(또는 자세를 받아 축을 주는 함수), 원본 각도] 목록 → 쿼터니언
   function rotation(list, pose) {
     var q = new T.Quaternion(), one = new T.Quaternion();
-    list.forEach(function (r) { q.multiply(one.setFromAxisAngle(v(r[1]).normalize(), rad(pose[r[0]] - (r[2] || 0)))); });
+    list.forEach(function (r) { q.multiply(one.setFromAxisAngle(v(typeof r[1] === 'function' ? r[1](pose) : r[1]).normalize(), rad(pose[r[0]] - (r[2] || 0)))); });
     return q;
   }
 
@@ -512,9 +509,10 @@
     $('month').onchange = function () { loadRanks(this.value); };
   }
 
+  var riskWas; // 도전 중에는 늘 켜고, 끝나면 고른 대로 되돌림
   function startGame() { // 진정 여부는 시작할 때 고정. 위험 계산은 늘 켬
     if (room) loadRanks(); // 지난 시즌을 보고 있었으면 이번 시즌으로
-    $('reset').onclick(); $('sed').disabled = true; riskEl.disabled = true; riskEl.checked = true; $('riskR').hidden = false;
+    $('reset').onclick(); $('sed').disabled = true; if (!riskEl.disabled) riskWas = riskEl.checked; riskEl.disabled = true; riskEl.checked = true; $('riskR').hidden = false;
   }
   function gameHint() {
     $('gameT').textContent = !game ? '' : sedNames[$('sed').checked ? 1 : 0] + '. 최대 힘이 작을수록 순위가 높습니다. 같으면 위험, 시간 순입니다.';
@@ -529,7 +527,7 @@
   $('gameB').onclick = function () {
     game = !game; document.body.classList.toggle('game', game); this.textContent = game ? '도전 끝내기' : '도전 시작'; this.setAttribute('aria-pressed', game);
     if (game) return startGame();
-    $('reset').onclick(); $('sed').disabled = riskEl.disabled = false;
+    $('reset').onclick(); $('sed').disabled = riskEl.disabled = false; riskEl.checked = riskWas; riskEl.onchange();
   };
   $('gameF').onsubmit = function (e) {
     e.preventDefault(); var name = $('gameN').value.trim(); if (!name || !scored) return;
