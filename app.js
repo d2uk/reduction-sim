@@ -354,8 +354,17 @@
   // 글쇠로 힘 조절: 이미 끌어 둔 방향이 있으면 그 방향, 없으면 알맞은 방향. 초당 0.4 는 경련이 생기는 속도(slowRate 0.5)보다 느림
   function pullMore(d) {
     var now = trac.length();
-    if (now < 1e-6) trac.copy(v(J.pull.dir));
+    if (now < 1e-6) trac.copy(J.pull.toward ? pullAxis(0.5) : v(J.pull.dir));
     trac.setLength(T.MathUtils.clamp(now + d, 0, 1));
+  }
+  // 견인 축(화면 좌표). toward 가 있으면 빠진 뼈 축(0)과 받는 뼈 축(1) 사이 어디로 당겨도 맞는 방향. 이때 힘 벡터는 팔을 굽혀도 돌지 않음
+  function pullAxis(share) {
+    var a = v(J.pull.dir).normalize(); if (J.pull.follow) a.applyQuaternion(mov.quaternion);
+    return J.pull.toward ? a.applyQuaternion(new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(a, v(J.pull.toward)), share)) : a;
+  }
+  function shareOf(dir) { // dir 이 두 축 사이 어디인지 0..1
+    var a = pullAxis(0), b = pullAxis(1), w = b.clone().addScaledVector(a, -a.dot(b)).normalize();
+    return T.MathUtils.clamp(Math.atan2(dir.dot(w), dir.dot(a)) / Math.max(0.01, a.angleTo(b)), 0, 1);
   }
   function camAxis(i) { return new T.Vector3().setFromMatrixColumn(eye.matrixWorld, i); }
   function roleAt(e) {
@@ -387,7 +396,7 @@
     } else {
       var full = Math.min(180, mainEl.clientHeight * 0.4); // 이만큼 끌면 최대 힘
       var add = camAxis(0).multiplyScalar(dx / full).add(camAxis(1).multiplyScalar(-dy / full));
-      trac.add(J.pull.follow ? add.applyQuaternion(mov.quaternion.clone().invert()) : add).clampLength(0, 1);
+      trac.add(J.pull.follow && !J.pull.toward ? add.applyQuaternion(mov.quaternion.clone().invert()) : add).clampLength(0, 1);
     }
   });
   function endPointer(e) {
@@ -436,7 +445,7 @@
     });
   }
   function startStep(i, all) { // all: 끝까지 이어서 재생
-    demo = { i: i, t: 0, all: all, from: Object.assign({}, st.pose || goal), force: trac.length() };
+    demo = { i: i, t: 0, all: all, from: Object.assign({}, st.pose || goal), force: trac.length(), share: J.pull.toward && trac.length() > 0.02 ? shareOf(trac) : 0 };
     Array.from(stepsEl.children).forEach(function (li, n) { li.firstChild.setAttribute('aria-pressed', n === i); });
     $('play').textContent = all ? '멈추기' : '처음부터 재생';
   }
@@ -447,7 +456,7 @@
     if (demo.all && st.status === 'reduced' && demo.i < end) startStep(end, true); // 정복되면 남은 정복 동작은 건너뛰고 고정으로
     var s = tech().steps[demo.i], x = Math.min(1, (demo.t += dt) / s.sec);
     for (var k in goal) { goal[k] = demo.from[k] + (s[k] - demo.from[k]) * x; $(k).value = goal[k]; }
-    trac.copy(v(J.pull.dir)).setLength(Math.max(1e-6, demo.force + (s.force - demo.force) * x));
+    trac.copy(J.pull.toward ? pullAxis(demo.share + ((s.share || 0) - demo.share) * x) : v(J.pull.dir)).setLength(Math.max(1e-6, demo.force + (s.force - demo.force) * x));
     if (x < 1) return;
     if (demo.all && demo.i + 1 < tech().steps.length) startStep(demo.i + 1, true);
     else stopDemo();
@@ -594,7 +603,7 @@
   }
 
   // 그 자세와 진행도로 놓았을 때 빠진 뼈와 받는 뼈의 최소 간격
-  var tug = 0, seat = new T.Vector3(), probe = new T.Vector3();
+  var tug = 0, share = 0, seat = new T.Vector3(), probe = new T.Vector3();
   function boneGap(pose, p, t) {
     var keep = st.progress, d = 9, P = mover.geometry.attributes.position;
     st.progress = p; place(pose, t); st.progress = keep;
@@ -608,10 +617,9 @@
     mov.quaternion.copy(rotation(J.rotate, pose));
     if (J.tilt) mov.quaternion.multiply(new T.Quaternion().setFromAxisAngle(v(J.tilt.axis), rad(J.tilt.deg * (1 - st.progress))));
     // 경로 위 위치 + 당기는 동안 끌려 보이는 양(t cm)
-    mov.position.copy(v(pathAt(J.path, st.progress)));
+    mov.position.copy(v(posAt(J, st.progress, st.along)));
     if (J.pathFollow) mov.position.applyQuaternion(mov.quaternion); // 팔을 굽혀도 전완 축을 따라 빠져 있음
-    var axis = v(J.pull.dir).normalize(); if (J.pull.follow) axis.applyQuaternion(mov.quaternion);
-    mov.position.addScaledVector(axis, t);
+    mov.position.addScaledVector(pullAxis(share), t);
     seat.set(0, 0, 0);
     if (J.carry) { // 이웃 뼈의 자세를 따라 함께 돎(슬개골). seat: 그 자세에서 정복된 위치
       var c = J.carry, deg = c.ratio * pose[c.pose], piv = v(c.pivot), turn = new T.Quaternion().setFromAxisAngle(v(c.axis).normalize(), rad(deg)), into = piv.clone().setX(0).setLength(c.inset * deg);
@@ -633,12 +641,14 @@
     runDemo(dt);
     for (var c in keys) { if (keyMap[c][0]) move(keyMap[c][0], keyMap[c][1] * 30 * dt); else pullMore(keyMap[c][1] * 0.4 * dt); } // 초당 30도, 힘 40%
     place(st.pose || goal, tug);
-    var axis = v(J.pull.dir).normalize(), dir = trac.clone();
-    if (J.pull.follow) { axis.applyQuaternion(mov.quaternion); dir.applyQuaternion(mov.quaternion); }
+    var dir = trac.clone(); if (J.pull.follow && !J.pull.toward) dir.applyQuaternion(mov.quaternion);
     if (st.status !== 'dislocated') trac.set(0, 0, 0);
     var force = trac.length(); dir.normalize();
+    if (J.pull.toward && force > 0.02) share = shareOf(dir);
+    var axis = pullAxis(share);
+    if (J.pull.toward) handle.position.copy(v(J.pull.handle)).lerp(v(J.pull.near), share); // 받는 뼈 축으로 당길수록 관절 가까이 잡음
     var align = force > 0 ? Math.max(0, dir.dot(axis)) : 0;
-    step(st, { force: force, align: align, sedated: $('sed').checked, noRisk: !riskEl.checked, pose: goal,
+    step(st, { force: force, align: align, along: T.MathUtils.clamp(share * 2, 0, 1), sedated: $('sed').checked, noRisk: !riskEl.checked, pose: goal,
       gap: function (q, p) { return boneGap(q, p, tug); } }, J, dt);
     var pose = st.pose, p = st.progress, want = st.status === 'dislocated' ? force * align * J.give * Math.max(0, 1 - p / J.gates[0].at) : 0;
     want = tug + (want - tug) * Math.min(1, dt * 10);
@@ -678,7 +688,7 @@
     if (game && !scored && st.status !== 'dislocated') gameOver();
     var guide = !demo && !game && $('hint').checked && st.status === 'dislocated';
     answer.g.visible = guide;
-    answer.set(hp, axis, J.pull.guide || 20);
+    answer.set(hp, J.pull.toward ? pullAxis(0.5) : axis, J.pull.guide || 20);
     guideTurns(pose, guide);
 
     for (var k in pose) $(k + 'V').textContent = Math.round(pose[k]) + (J.poses[k].unit || '°');

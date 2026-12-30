@@ -18,7 +18,7 @@ var COMMON = {
 };
 
 function newState() {
-  return { progress: 0, risk: 0, spasm: 0, resistance: 0, lastForce: 0, tension: 0, time: 0, peak: 0, load: 0, open: 0, pose: null, status: 'dislocated', block: '' };
+  return { progress: 0, risk: 0, spasm: 0, resistance: 0, lastForce: 0, tension: 0, time: 0, peak: 0, load: 0, open: 0, along: 0, pose: null, status: 'dislocated', block: '' };
 }
 
 function ramp(x, from, to) { return Math.min(1, Math.max(0, (x - from) / (to - from))); }
@@ -40,6 +40,12 @@ function pathAt(path, p) {
   return [1, 2, 3].map(function (k) { return a[k] + (b[k] - a[k]) * x; });
 }
 
+// along(0..1: 견인이 받는 뼈 축 쪽으로 향한 정도)만큼 더 끌려 나온 뼈 위치. shift: 가장 많이 걸리는 중간에서의 거리(cm)
+function posAt(J, p, along) {
+  var q = pathAt(J.path, p);
+  return J.shift ? q.map(function (x, i) { return x + J.shift[i] * along * Math.sin(Math.PI * p); }) : q;
+}
+
 // 힘줄·근육 장력 0..1: tight 중 가장 팽팽한 조건이 정하고(base 는 늘 남는 몫), 이웃 관절을 굽히거나(ease) 진정하면 느슨해짐
 function tensionAt(t, pose, sedated) {
   var x = Math.max.apply(null, [].concat(t.tight).map(function (r) { return ramp(pose[r.pose], r.from, r.to); })), b = t.base || 0;
@@ -47,7 +53,7 @@ function tensionAt(t, pose, sedated) {
 }
 
 // inp.gap(자세, 진행도): 두 뼈의 최소 간격(cm). 주면 뼈가 맞물린 채 더 파고드는 움직임을 막음.
-// inp: { force 0..1, align 0..1(견인 방향과 팔 축의 일치도), sedated 참/거짓, pose: 목표 자세(도), noRisk 참이면 합병증 위험을 계산하지 않음 }
+// inp: { force 0..1, align 0..1(견인 방향과 팔 축의 일치도), along 0..1(J.pull.toward 축 쪽으로 향한 정도), sedated 참/거짓, pose: 목표 자세(도), noRisk 참이면 합병증 위험을 계산하지 않음 }
 function step(s, inp, J, dt) {
   // 팔은 목표 자세로 maxTurn 이하의 속도로 따라감
   var turn = 0, k, jam = '', now;
@@ -64,6 +70,7 @@ function step(s, inp, J, dt) {
     }
     s.pose[k] += d; if (J.poses[k].unit !== '%') turn = Math.max(turn, Math.abs(d) / dt);
   }
+  s.along += Math.max(-dt, Math.min(dt, Math.max(inp.force > 0 && inp.along || 0, J.push && J.push.along ? s.pose[J.push.pose] / 100 : 0) - s.along)); // 1초에 걸쳐 따라감
   s.load = 0;
   if (J.tendon) s.tension = tensionAt(J.tendon, s.pose, inp.sedated) * (J.tendon.seated === undefined ? 1 : 1 - (1 - J.tendon.seated) * s.progress); // seated: 정복된 뒤 남는 비율
   if (s.status !== 'dislocated') return s;
@@ -79,7 +86,7 @@ function step(s, inp, J, dt) {
   s.resistance = J.baseResistance * sed * (1 + s.spasm);
   if (J.relax) s.resistance *= 1 - J.relax.cut * ramp(s.pose[J.relax.pose], J.relax.from, J.relax.to); // 이웃 관절을 굽혀 근육을 이완
   if (J.tendon && J.tendon.pull) s.resistance *= 1 + J.tendon.pull * s.tension; // 팽팽한 근육이 견인을 되당김
-  var at = s.at = Object.assign({ force: f * 100, slack: 100 * (1 - (s.tension || 0)) }, s.pose, J.mix && J.mix(s.pose)); // mix: 여러 자세를 합쳐 만든 조건(예: 회내 또는 회외+굴곡)
+  var at = s.at = Object.assign({ force: f * 100, slack: 100 * (1 - (s.tension || 0)), along: s.along * 100 }, s.pose, J.mix && J.mix(s.pose)); // mix: 여러 자세를 합쳐 만든 조건(예: 회내 또는 회외+굴곡)
   var help = J.assist ? J.assist.force * ramp(at[J.assist.pose], J.assist.from, J.assist.to) : 0;
   var eff = f * a + help - s.resistance, was = s.open;
   var limit = 1, o = { v: 1, by: '' };
@@ -124,4 +131,4 @@ function step(s, inp, J, dt) {
 // 도전 기록의 순서: 최대 힘(%)이 작은 순, 같으면 위험(%), 그다음 시간(초)
 function byScore(a, b) { return a.peak - b.peak || a.risk - b.risk || a.time - b.time; }
 
-if (typeof module !== 'undefined') module.exports = { byScore: byScore, COMMON: COMMON, newState: newState, pathAt: pathAt, step: step };
+if (typeof module !== 'undefined') module.exports = { byScore: byScore, COMMON: COMMON, newState: newState, pathAt: pathAt, posAt: posAt, step: step };
