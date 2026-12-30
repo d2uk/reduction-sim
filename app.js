@@ -401,7 +401,7 @@
   mainEl.addEventListener('pointerup', endPointer);
   mainEl.addEventListener('pointercancel', endPointer);
   window.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT' || e.target.id === 'gameN' || !keyMap[e.code]) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT' || e.target.id === 'gameN' || e.target.id === 'roomN' || !keyMap[e.code]) return;
     stopDemo(); keys[e.code] = true; e.preventDefault();
   });
   window.addEventListener('keyup', function (e) { delete keys[e.code]; });
@@ -462,9 +462,10 @@
   };
 
   // ---- 도전 모드 ----
-  // shortcut: 기록은 이 브라우저(localStorage)에만 남음. 여러 기기가 같이 겨루려면 기록을 받는 서버가 필요.
+  // 교실에 들어가 있으면 그 교실의 월별 순위(RANK_API), 아니면 이 브라우저(localStorage)의 기록
   var game = false, scored = null; // scored: 이번 판에서 정복해 이름을 기다리는 기록
-  function board(sed) { try { return JSON.parse(localStorage.getItem('rank:' + JOINT_ID + ':' + sed)) || []; } catch (e) { return []; } }
+  var room = '', season = '', shared = [[], []], asked = 0; // shared: 서버에서 받은 순위 [진정 안 함, 진정함]
+  function board(sed) { if (room) return shared[sed]; try { return JSON.parse(localStorage.getItem('rank:' + JOINT_ID + ':' + sed)) || []; } catch (e) { return []; } }
   var sedNames = J.sedNames || ['진정 안 함', '진정함'];
   function showRanks(mark) {
     [0, 1].forEach(function (sed) {
@@ -477,7 +478,42 @@
       if (!ol.children.length) ol.textContent = '아직 기록 없음';
     });
   }
+  function monthName(m) { return m.slice(0, 4) + '년 ' + +m.slice(5) + '월'; }
+  function api(path, body) {
+    return fetch(RANK_API + path, body && { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }, function () { return { error: '순위 서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요.' }; })
+      .then(function (d) { if (d.error) throw new Error(d.error); return d; });
+  }
+  function takeRanks(d, mark) {
+    shared = d.ranks; season = d.month; $('month').textContent = '';
+    (d.months.indexOf(d.now) < 0 ? [d.now] : []).concat(d.months).forEach(function (m) { $('month').add(new Option(monthName(m) + (m === d.now ? ' (이번 시즌)' : ''), m, false, m === season)); });
+    showRanks(mark);
+  }
+  function loadRanks(month) { // 늦게 온 이전 응답은 버림
+    var n = ++asked; $('roomT').textContent = '순위를 불러오는 중입니다.';
+    return api('/scores?' + new URLSearchParams({ room: room, joint: JOINT_ID, month: month || '' })).then(function (d) { if (n === asked) { $('roomT').textContent = ''; takeRanks(d); } }, function (e) { if (n === asked) $('roomT').textContent = e.message; });
+  }
+  function setRoom(code) {
+    room = code; shared = [[], []]; asked++; try { localStorage.setItem('room', code); } catch (e) {}
+    $('roomF').hidden = !!code; $('roomIn').hidden = !code; $('roomC').textContent = '교실 ' + code; $('roomT').textContent = ''; showRanks();
+    if (code) loadRanks();
+  }
+  if (RANK_API) {
+    $('room').hidden = false;
+    $('roomF').onsubmit = function (e) {
+      e.preventDefault(); var code = $('roomN').value.trim().toUpperCase(); if (!code) return;
+      api('/scores?' + new URLSearchParams({ room: code, joint: JOINT_ID })).then(function () { setRoom(code); }, function (err) { $('roomT').textContent = err.message; });
+    };
+    $('roomNew').onclick = function () { var b = this; b.disabled = true; api('/rooms', {}).then(function (d) { setRoom(d.room); }, function (e) { $('roomT').textContent = e.message; }).then(function () { b.disabled = false; }); };
+    $('roomOut').onclick = function () { setRoom(''); };
+    $('roomLink').onclick = function () {
+      var url = location.href.split(/[?#]/)[0] + '?room=' + room, done = function () { $('roomT').textContent = '복사했습니다: ' + url; }, no = function () { $('roomT').textContent = '이 주소를 보내세요: ' + url; };
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, no); else no();
+    };
+    $('month').onchange = function () { loadRanks(this.value); };
+  }
+
   function startGame() { // 진정 여부는 시작할 때 고정. 위험 계산은 늘 켬
+    if (room) loadRanks(); // 지난 시즌을 보고 있었으면 이번 시즌으로
     $('reset').onclick(); $('sed').disabled = true; riskEl.disabled = true; riskEl.checked = true; $('riskR').hidden = false;
   }
   function gameHint() {
@@ -497,11 +533,19 @@
   };
   $('gameF').onsubmit = function (e) {
     e.preventDefault(); var name = $('gameN').value.trim(); if (!name || !scored) return;
+    if (room) { // 실패하면 입력칸을 남겨 다시 보낼 수 있게 함
+      var mine = scored, send = this.querySelector('button'); send.disabled = true; asked++;
+      return api('/scores', { room: room, joint: JOINT_ID, sed: mine.sed, name: name, peak: mine.peak, risk: mine.risk, time: mine.time }).then(function (d) {
+        var row = d.ranks[mine.sed].find(function (r) { return r.name === name; }); takeRanks(d, row && { sed: mine.sed, at: row.at });
+        $('gameT').textContent = '저장했습니다. 같은 별명은 가장 좋은 기록만 남습니다. 다시 시작을 누르면 재도전합니다.'; if (scored === mine) $('gameF').hidden = true;
+      }, function (err) { $('gameT').textContent = err.message; }).then(function () { send.disabled = false; });
+    }
     scored.name = name; var list = board(scored.sed).concat(scored).sort(byScore).slice(0, 10);
     try { localStorage.setItem('rank:' + JOINT_ID + ':' + scored.sed, JSON.stringify(list)); $('gameT').textContent = '저장했습니다. 다시 시작을 누르면 재도전합니다.'; } catch (err) { $('gameT').textContent = '이 브라우저에서는 저장이 막혀 있어 기록을 남기지 못했습니다.'; }
     showRanks(scored); $('gameF').hidden = true;
   };
-  showRanks();
+  var invited = (new URLSearchParams(location.search).get('room') || '').toUpperCase(), saved = ''; try { saved = localStorage.getItem('room') || ''; } catch (e) {}
+  if (RANK_API && (invited || saved)) setRoom(invited || saved); else showRanks();
 
   // ---- 진행 ----
   var st = newState(), last = performance.now();
@@ -509,7 +553,7 @@
   if (location.hash) st.progress = +location.hash.slice(1) || 0; // 점검용: index.html#0.45 처럼 진행도를 정해 열기
   $('force').high = J.safeForce;
   listSteps();
-  $('reset').onclick = function () { stopDemo(); st = newState(); scored = null; $('gameF').hidden = true; gameHint(); trac.set(0, 0, 0); for (var k in J.poses) { goal[k] = J.poses[k].value; $(k).value = goal[k]; } };
+  $('reset').onclick = function () { stopDemo(); st = newState(); scored = null; $('gameF').hidden = true; gameHint(); trac.set(0, 0, 0); for (var k in J.poses) { goal[k] = J.poses[k].value; $(k).value = goal[k]; } st.pose = Object.assign({}, goal); }; // 자세를 바로 정해 두어야 첫 프레임 전에 바꾼 자세로 건너뛰지 않음
 
   function pct(x) { return Math.round(x * 100) + '%'; }
   function message(force) {

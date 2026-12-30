@@ -71,7 +71,9 @@
   #steps { margin: 6px 0; padding-left: 20px; }
   #steps button { width: 100%; text-align: left; margin: 2px 0; font-size: 12px; }
   #gameT { margin: 6px 0; font-size: 12px; } #gameF { display: flex; gap: 6px; } #gameF[hidden], .game #demo, .game #hintL { display: none; }
-  #gameN { flex: 1; min-width: 0; font: inherit; padding: 6px; color: inherit; background: var(--control); border: 1px solid var(--control-line); border-radius: var(--radius); }
+  #room[hidden], #roomF[hidden], #roomIn[hidden] { display: none; } #room { margin-top: 8px; } #roomF, #roomIn { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } #roomT { margin: 4px 0; font-size: 12px; color: var(--text-muted); }
+  #roomN { width: 7em; text-transform: uppercase; } #gameN, #roomN { box-sizing: border-box; }
+  #gameN, #roomN { flex: 1; min-width: 0; font: inherit; padding: 6px; color: inherit; background: var(--control); border: 1px solid var(--control-line); border-radius: var(--radius); }
   #ranks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } #ranks h2 { margin-top: 6px; } #ranks ol { margin: 0; padding-left: 20px; font-size: 12px; } #ranks .new { color: var(--focus); }
   #src { margin: 0; padding-left: 18px; font-size: 12px; } #src a { color: var(--guide-er); }
   .credit { color: var(--text-muted); font-size: 12px; }
@@ -111,6 +113,10 @@
       <button id="gameB" aria-pressed="false">도전 시작</button>
       <p id="gameT" role="status"></p>
       <form id="gameF" hidden><input id="gameN" maxlength="12" placeholder="이름(별명)" aria-label="이름(별명)" autocomplete="off"><button>기록 저장</button></form>
+      <div id="room" hidden>
+        <form id="roomF"><input id="roomN" maxlength="6" placeholder="교실 코드" aria-label="교실 코드" autocomplete="off" autocapitalize="characters"><button>참여</button><button type="button" id="roomNew">새 교실</button></form>
+        <div id="roomIn" hidden><b id="roomC"></b><button id="roomLink">초대 링크 복사</button><button id="roomOut">나가기</button><select id="month" aria-label="시즌"></select></div>
+        <p id="roomT" role="status"></p></div>
       <div id="ranks"><div><h2 id="rankT0"></h2><ol id="rank0"></ol></div><div><h2 id="rankT1"></h2><ol id="rank1"></ol></div></div></div>
 
     <div id="poses"><h2>자세</h2></div>
@@ -143,6 +149,7 @@
 <script src="sim.js"></script>
 <script src="joints/index.js"></script>
 <script>
+  var RANK_API = ''; // 교실 순위 서버(server/) 주소. 비어 있으면 교실 기능을 숨기고 이 기기의 기록만 씀
   // ?joint=<id> 로 고른 관절의 파일만 차례대로 읽음
   var want = new URLSearchParams(location.search).get('joint');
   var JOINT_ID = (JOINTS.find(function (j) { return j.ready && j.id === want; }) || JOINTS[0]).id;
