@@ -7,6 +7,7 @@ var JOINT = {
     axial: { name: '종축 견인', min: 0, max: 100, value: 0, unit: '%' }
   },
   rotate: [['flex', [-1, 0, 0], 9.1]],
+  hinge: { pose: 'flex', at: [0.13, -0.95, 1.55] }, // 빠진 동안 근위지골 등쪽에 맞닿는 기저부 손바닥쪽 모서리(뼈 모델에서 -20도일 때 가장 가까운 점)
   pull: { name: '밀기', part: '중위지골 기저부', dir: [0, -0.86, 0.51], follow: false, handle: [0, -2.2, -1.8], r: 1.9 },
   posePart: '손가락 끝', roles: { mover: 'pose', limb: 'pose' },
   guides: [{ pose: 'flex', name: '과신전·굴곡', color: 'guide-lift', point: [0, -14, 2] }],

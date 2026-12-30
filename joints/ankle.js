@@ -7,6 +7,7 @@ var JOINT = {
     knee: { name: '무릎 굴곡', min: 0, max: 90, value: 0 }
   },
   rotate: [['pf', [0.951, 0, -0.31]]],
+  hinge: { pose: 'pf', at: [1.01, 0.82, 2.1] }, // 빠진 동안 경골 뒤 가장자리에 맞닿는 거골 앞쪽(뼈 모델에서 5도일 때 가장 가까운 점)
   links: [{ mesh: 'swing', pivot: [0.46, 36.8, -0.95], rotate: [['knee', [-1, 0, 0]]] }],
   pull: { name: '견인', part: '뒤꿈치', dir: [0, -1, 0], follow: false, handle: [1.2, -2.9, -3], r: 3 },
   posePart: '앞발', roles: { mover: 'pull', limb: 'pose' },

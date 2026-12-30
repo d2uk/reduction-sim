@@ -618,7 +618,7 @@
     if (J.tilt) mov.quaternion.multiply(new T.Quaternion().setFromAxisAngle(v(J.tilt.axis), rad(J.tilt.deg * (1 - st.progress))));
     // 경로 위 위치 + 당기는 동안 끌려 보이는 양(t cm)
     mov.position.copy(v(posAt(J, st.progress, st.along)));
-    if (J.hinge) { // 빠진 동안은 활차 중심 대신 맞닿은 점을 축으로 굽힘
+    if (J.hinge) { // 빠진 동안은 정복된 관절의 중심 대신 두 뼈가 맞닿은 점을 축으로 돎
       var rest = {}; rest[J.hinge.pose] = J.poses[J.hinge.pose].value;
       mov.position.addScaledVector(v(J.hinge.at).applyQuaternion(rotation(J.rotate, rest)).sub(v(J.hinge.at).applyQuaternion(mov.quaternion)), 1 - st.progress);
     }
