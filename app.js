@@ -48,7 +48,7 @@
   // 키보드: 좌우로 끄는 자세, 상하로 끄는 자세, 나머지 순서
   var keyMap = {}, names = [];
   function showKeys() { // 글쇠, 막대 방향, 막대 양 끝의 이름을 함께 맞춤
-    keyMap = {}; names = [];
+    keyMap = { KeyF: ['', 1], KeyR: ['', -1] }; names = ['F·R ' + J.pull.name + ' 세게·약하게'];
     keyRows(J, flipped).forEach(function (r) {
       var d = r.rev ? 1 : -1, box = $(r.pose + 'E');
       keyMap['Key' + r.keys[0]] = [r.pose, d]; keyMap['Key' + r.keys[1]] = [r.pose, -d]; names.push(r.keys[0] + '·' + r.keys[1] + ' ' + J.poses[r.pose].name);
@@ -61,6 +61,7 @@
   $('help').textContent = '주황 공(' + J.pull.part + ')을 끌면 ' + J.pull.name + (touch
     ? ', 동시에 다른 손가락을 ' + dragText + '. 빈 곳은 화면 회전'
     : '(놓아도 유지), ' + J.posePart + ' 부위를 ' + dragText + '. 당기는 중에는 키보드 ' + names.join(', '));
+  if (!touch) $('forceK').hidden = false;
   $('forceN').textContent = J.pull.name === '밀기' ? '미는 힘' : J.pull.force || '견인력';
   if (J.sedLabel) $('sedT').textContent = J.sedLabel;
   [[J.pull.name + ' 방향', 'guide-pull']].concat(J.guides.map(function (g) { return [g.name, g.color]; }), [['지금 주는 힘', 'force']]).forEach(function (l) {
@@ -324,6 +325,12 @@
   for (var gk in J.poses) goal[gk] = J.poses[gk].value;
   $('poses').addEventListener('input', function (e) { stopDemo(); goal[e.target.id] = +e.target.value; });
   function move(k, d) { goal[k] = T.MathUtils.clamp(goal[k] + d, J.poses[k].min, J.poses[k].max); $(k).value = goal[k]; }
+  // 글쇠로 힘 조절: 이미 끌어 둔 방향이 있으면 그 방향, 없으면 알맞은 방향. 초당 0.4 는 경련이 생기는 속도(slowRate 0.5)보다 느림
+  function pullMore(d) {
+    var now = trac.length();
+    if (now < 1e-6) trac.copy(v(J.pull.dir));
+    trac.setLength(T.MathUtils.clamp(now + d, 0, 1));
+  }
   function camAxis(i) { return new T.Vector3().setFromMatrixColumn(eye.matrixWorld, i); }
   function roleAt(e) {
     var r = mainEl.getBoundingClientRect();
@@ -510,7 +517,7 @@
     var dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); // 첫 프레임은 now < last 일 수 있음
     last = now;
     runDemo(dt);
-    for (var c in keys) move(keyMap[c][0], keyMap[c][1] * 30 * dt); // 초당 30도
+    for (var c in keys) { if (keyMap[c][0]) move(keyMap[c][0], keyMap[c][1] * 30 * dt); else pullMore(keyMap[c][1] * 0.4 * dt); } // 초당 30도, 힘 40%
     place(st.pose || goal, tug);
     var axis = v(J.pull.dir).normalize(), dir = trac.clone();
     if (J.pull.follow) { axis.applyQuaternion(mov.quaternion); dir.applyQuaternion(mov.quaternion); }

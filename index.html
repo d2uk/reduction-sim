@@ -45,6 +45,7 @@
   label { display: block; }
   .row { display: grid; grid-template-columns: 104px 1fr 44px; align-items: center; gap: 6px; }
   .row small { grid-column: 2; display: flex; justify-content: space-between; margin-top: -4px; font-size: 11px; color: var(--text-muted); }
+  #forceK { margin: 6px 0 0; font-size: 12px; color: var(--text-muted); }
   kbd { font: inherit; padding: 0 4px; color: var(--text); border: 1px solid var(--control-line); border-radius: 3px; }
   .row[hidden], #riskL[hidden] { display: none; }
   .row input, .row meter, .row progress { width: 100%; }
@@ -104,6 +105,7 @@
       <button id="play">처음부터 재생</button></div>
 
     <div id="poses"><h2>자세</h2></div>
+    <p id="forceK" hidden><kbd>F</kbd> 힘 세게 <kbd>R</kbd> 힘 약하게 (누르는 동안 천천히 바뀌고, 떼면 유지)</p>
 
     <label id="sedL"><input type="checkbox" id="sed"> <span id="sedT">진정 시행(근육 저항이 줄어듦)</span></label>
     <label id="riskL" hidden><input type="checkbox" id="riskOn" checked> 합병증 위험 계산(끄면 실패하지 않음)</label>
