@@ -79,8 +79,9 @@ function step(s, inp, J, dt) {
   s.resistance = J.baseResistance * sed * (1 + s.spasm);
   if (J.relax) s.resistance *= 1 - J.relax.cut * ramp(s.pose[J.relax.pose], J.relax.from, J.relax.to); // 이웃 관절을 굽혀 근육을 이완
   if (J.tendon && J.tendon.pull) s.resistance *= 1 + J.tendon.pull * s.tension; // 팽팽한 근육이 견인을 되당김
-  var help = J.assist ? J.assist.force * ramp(s.pose[J.assist.pose], J.assist.from, J.assist.to) : 0;
-  var eff = f * a + help - s.resistance, was = s.open, at = Object.assign({ force: f * 100, slack: 100 * (1 - (s.tension || 0)) }, s.pose);
+  var at = s.at = Object.assign({ force: f * 100, slack: 100 * (1 - (s.tension || 0)) }, s.pose, J.mix && J.mix(s.pose)); // mix: 여러 자세를 합쳐 만든 조건(예: 회내 또는 회외+굴곡)
+  var help = J.assist ? J.assist.force * ramp(at[J.assist.pose], J.assist.from, J.assist.to) : 0;
+  var eff = f * a + help - s.resistance, was = s.open;
   var limit = 1, o = { v: 1, by: '' };
   J.gates.forEach(function (g) { // 자세가 열린 만큼만 넘어감. 이미 지난 관문(progress >= to)은 묻지 않음
     if (s.progress >= g.to) return;
@@ -120,4 +121,7 @@ function step(s, inp, J, dt) {
   return s;
 }
 
-if (typeof module !== 'undefined') module.exports = { COMMON: COMMON, newState: newState, pathAt: pathAt, step: step };
+// 도전 기록의 순서: 최대 힘(%)이 작은 순, 같으면 위험(%), 그다음 시간(초)
+function byScore(a, b) { return a.peak - b.peak || a.risk - b.risk || a.time - b.time; }
+
+if (typeof module !== 'undefined') module.exports = { byScore: byScore, COMMON: COMMON, newState: newState, pathAt: pathAt, step: step };

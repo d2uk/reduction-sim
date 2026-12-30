@@ -64,7 +64,7 @@
   if (!touch) $('forceK').hidden = false;
   $('forceN').textContent = J.pull.name === '밀기' ? '미는 힘' : J.pull.force || '견인력';
   if (J.sedLabel) $('sedT').textContent = J.sedLabel;
-  [[J.pull.name + ' 방향', 'guide-pull']].concat(J.guides.map(function (g) { return [g.name, g.color]; }), [['지금 주는 힘', 'force']]).forEach(function (l) {
+  [[J.pull.name + ' 방향', 'guide-pull']].concat(J.guides.map(function (g) { return [g.name, g.color]; }), [['지금 주는 힘', 'force']], J.ligament ? [['끼인 윤상인대', 'stress-low']] : []).forEach(function (l) {
     var e = document.createElement('span'); e.textContent = l[0]; e.style.color = 'var(--' + l[1] + ')'; $('legend').append(e);
   });
   J.sources.forEach(function (r) {
@@ -155,14 +155,22 @@
   var veil = new T.Mesh(mover.geometry, ghost); veil.layers.set(GHOST); mov.add(veil);
   // 확대 화면의 비치는 뼈는 정점 알파를 쓰므로 관절에서 먼 정점도 흐리게 시작
   for (var hi0 = 0; hi0 < mover.geometry.attributes.position.count; hi0++) shade(mover, hi0, BONE, 0);
+  function cartilage(part) { return J.cartilage && J.cartilage[part]; } // 소아의 골단처럼 연골로 보일 구역
+  function tint(mesh, part) { var p = mesh.geometry.attributes.position, c = cartilage(part); return function (i) { return c && c(p.getX(i), p.getY(i), p.getZ(i)) ? CART : BONE; }; }
+  function paint(mesh, part) { for (var i = 0, t = tint(mesh, part); i < mesh.geometry.attributes.position.count; i++) shade(mesh, i, t(i), 0); }
+  if (J.cartilage) { paint(base, 'base'); paint(mover, 'mover'); }
   // 무릎 아래처럼 다른 축으로 도는 부분
   var links = (J.links || []).map(function (l) {
     var g = new T.Group(); g.position.copy(v(l.pivot)); scene.add(g);
-    var m = model(g, l.mesh, bone); m.position.copy(g.position).negate();
+    var m = model(g, l.mesh, cartilage(l.mesh) ? painted : bone); m.position.copy(g.position).negate();
     if (l.mesh === 'limb') grab(m, 'limb');
+    if (cartilage(l.mesh)) paint(m, l.mesh);
     return g;
   });
-  if (MODELS.limb && !(J.links || []).some(function (l) { return l.mesh === 'limb'; })) grab(model(mov, 'limb', bone), 'limb');
+  if (MODELS.limb && !(J.links || []).some(function (l) { return l.mesh === 'limb'; })) {
+    var limb = grab(model(mov, 'limb', cartilage('limb') ? painted : bone), 'limb');
+    if (cartilage('limb')) paint(limb, 'limb');
+  }
 
   var baseGrid = grid(base, [-7, -7, -7], [7, 7, 7]), movGrid = grid(mover, [-7, -7, -7], [7, 7, 7]);
   // 원본 메시는 정복된 상태라 서로 0.45cm 안쪽인 정점이 관절면
@@ -171,6 +179,7 @@
     return new Set(near(mesh, 6).filter(function (i) { return sampleGrid(g, p.getX(i), p.getY(i), p.getZ(i)) < 0.45; }));
   }
   var socket = facing(base, movGrid), head = facing(mover, baseGrid), rimIds = near(base, 6.5), topIds = near(mover, 6.5);
+  var baseTint = tint(base, 'base'), moverTint = tint(mover, 'mover');
   var socketC = new T.Vector3(), tmp = new T.Vector3();
   socket.forEach(function (i) { socketC.add(tmp.fromBufferAttribute(base.geometry.attributes.position, i)); });
   socketC.multiplyScalar(1 / socket.size);
@@ -250,6 +259,26 @@
     patellar(low, function (u) { return [1.35 - 0.35 * u, 0.22, 0]; }, function (u) { return side.clone().lerp(X, u); }, tension);
   }
 
+  // ---- 인대(당겨진 팔꿈치) ----
+  // 윤상인대는 척골에 양 끝이 붙은 고리. 빠져 있으면 바깥 앞쪽이 요골두 위로 넘어가 관절 틈에 낌. 끼인 만큼 주황·빨강으로 칠함
+  var N3 = 48, N4 = 14, annular = J.ligament && cord(N3), lateral = J.ligament && cord(N4), medial = J.ligament && cord(N4);
+  function drawLigaments() {
+    var D = J.ligament, q = links[0].quaternion, a = v(D.axis).normalize(), u = v(D.ulna), out = 1 - st.progress, e, f, pts = [], over = [], up = [];
+    e = u.addScaledVector(a, -u.dot(a)).normalize().negate(); f = new T.Vector3().crossVectors(a, e); // e: 척골 반대쪽(바깥)
+    for (var i = 0; i < N3; i++) {
+      var t = (i / (N3 - 1) - 0.5) * 2 * rad(150), w = out * Math.pow((1 + Math.cos(t)) / 2, 2), r = e.clone().multiplyScalar(Math.cos(t)).addScaledVector(f, Math.sin(t));
+      over.push(w); up.push(a.clone().lerp(r, Math.min(1, w * 1.6)).applyQuaternion(q)); // 넘어간 곳은 요골두 위에 납작하게 누움
+      pts.push(r.multiplyScalar(D.r * (1 - D.over * w)).addScaledVector(a, D.seat + (D.slip - D.seat) * Math.min(1, w * 1.6)).applyQuaternion(q));
+    }
+    annular(pts, function () { return [0.42, 0.09, 0]; }, function (x) { return up[Math.round(x * (N3 - 1))]; }, 0.7 * out);
+    function strap(draw, from, to, bow) { // 두 점을 잇는 띠. bow 만큼 바깥으로 불룩하게 해 뼈를 비켜 감
+      var s = []; for (var k = 0; k < N4; k++) s.push(from.clone().lerp(to, k / (N4 - 1)).addScaledVector(X, bow * Math.sin(Math.PI * k / (N4 - 1))));
+      draw(s, function (x) { return [0.35 + 0.25 * x, 0.1, 0]; }, function () { return new T.Vector3(0, 0, 1); }, 0);
+    }
+    strap(lateral, v(D.lateral), e.clone().multiplyScalar(D.r + 0.08).addScaledVector(a, D.seat + 0.1).applyQuaternion(q), 0.35);
+    strap(medial, v(D.medial[0]), v(D.medial[1]).applyQuaternion(q), -0.35);
+  }
+
   // ---- 화살표(전체 화면에만, 뼈에 가리지 않게 그림) ----
   function arrowMat(c) { return new T.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, opacity: 0.95 }); }
   function overlay(m) { m.layers.set(SKIN); m.renderOrder = 10; m.frustumCulled = false; return m; }
@@ -285,7 +314,7 @@
   var turns = J.guides.map(function (g) { return curved(token(g.color), 0.45); });
   // 지금 관문에서 아직 부족한 자세 쪽으로 돌리는 방향의 호. 충분하면 숨김.
   function guideTurns(pose, on) {
-    var gate = J.gates.find(function (g) { return st.progress < g.to && opening(pose, g.need).v < 1; });
+    var gate = J.gates.find(function (g) { return st.progress < g.to && opening(st.at || pose, g.need).v < 1; });
     J.guides.forEach(function (g, n) {
       var target = null;
       if (on && gate) for (var k in gate.need) {
@@ -372,7 +401,7 @@
   mainEl.addEventListener('pointerup', endPointer);
   mainEl.addEventListener('pointercancel', endPointer);
   window.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT' || !keyMap[e.code]) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT' || e.target.id === 'gameN' || !keyMap[e.code]) return;
     stopDemo(); keys[e.code] = true; e.preventDefault();
   });
   window.addEventListener('keyup', function (e) { delete keys[e.code]; });
@@ -432,13 +461,55 @@
     $('reset').onclick(); if (J.demoSed) $('sed').checked = true; startStep(0, true);
   };
 
+  // ---- 도전 모드 ----
+  // shortcut: 기록은 이 브라우저(localStorage)에만 남음. 여러 기기가 같이 겨루려면 기록을 받는 서버가 필요.
+  var game = false, scored = null; // scored: 이번 판에서 정복해 이름을 기다리는 기록
+  function board(sed) { try { return JSON.parse(localStorage.getItem('rank:' + JOINT_ID + ':' + sed)) || []; } catch (e) { return []; } }
+  var sedNames = J.sedNames || ['진정 안 함', '진정함'];
+  function showRanks(mark) {
+    [0, 1].forEach(function (sed) {
+      $('rankT' + sed).textContent = sedNames[sed];
+      var ol = $('rank' + sed); ol.textContent = '';
+      board(sed).forEach(function (r) {
+        var li = document.createElement('li'); li.textContent = r.name + ' ' + r.peak + '% · 위험 ' + r.risk + '% · ' + r.time.toFixed(1) + '초';
+        if (mark && mark.sed === sed && mark.at === r.at) li.className = 'new'; ol.append(li);
+      });
+      if (!ol.children.length) ol.textContent = '아직 기록 없음';
+    });
+  }
+  function startGame() { // 진정 여부는 시작할 때 고정. 위험 계산은 늘 켬
+    $('reset').onclick(); $('sed').disabled = true; riskEl.disabled = true; riskEl.checked = true; $('riskR').hidden = false;
+  }
+  function gameHint() {
+    $('gameT').textContent = !game ? '' : sedNames[$('sed').checked ? 1 : 0] + '. 최대 힘이 작을수록 순위가 높습니다. 같으면 위험, 시간 순입니다.';
+  }
+  function gameOver() { // 정복하거나 실패한 순간 한 번
+    if (st.status === 'failed') { $('gameT').textContent = '실패한 판은 기록하지 않습니다. 다시 시작을 눌러 재도전하세요.'; scored = {}; return; }
+    scored = { peak: Math.round(st.peak * 100), risk: Math.round(st.risk * 100), time: +st.time.toFixed(1), sed: $('sed').checked ? 1 : 0, at: Date.now() };
+    var n = board(scored.sed).filter(function (r) { return byScore(r, scored) <= 0; }).length + 1;
+    $('gameT').textContent = '최대 힘 ' + scored.peak + '%, ' + sedNames[scored.sed] + ' ' + (n > 10 ? '10위 밖입니다.' : n + '위입니다. 이름을 남기세요.');
+    $('gameF').hidden = n > 10;
+  }
+  $('gameB').onclick = function () {
+    game = !game; document.body.classList.toggle('game', game); this.textContent = game ? '도전 끝내기' : '도전 시작'; this.setAttribute('aria-pressed', game);
+    if (game) return startGame();
+    $('reset').onclick(); $('sed').disabled = riskEl.disabled = false;
+  };
+  $('gameF').onsubmit = function (e) {
+    e.preventDefault(); var name = $('gameN').value.trim(); if (!name || !scored) return;
+    scored.name = name; var list = board(scored.sed).concat(scored).sort(byScore).slice(0, 10);
+    try { localStorage.setItem('rank:' + JOINT_ID + ':' + scored.sed, JSON.stringify(list)); $('gameT').textContent = '저장했습니다. 다시 시작을 누르면 재도전합니다.'; } catch (err) { $('gameT').textContent = '이 브라우저에서는 저장이 막혀 있어 기록을 남기지 못했습니다.'; }
+    showRanks(scored); $('gameF').hidden = true;
+  };
+  showRanks();
+
   // ---- 진행 ----
   var st = newState(), last = performance.now();
   var green = new T.Color(0x3ddc84), GREENED = BONE.clone().lerp(green, 0.6), toMov = new T.Matrix4();
   if (location.hash) st.progress = +location.hash.slice(1) || 0; // 점검용: index.html#0.45 처럼 진행도를 정해 열기
   $('force').high = J.safeForce;
   listSteps();
-  $('reset').onclick = function () { stopDemo(); st = newState(); trac.set(0, 0, 0); for (var k in J.poses) { goal[k] = J.poses[k].value; $(k).value = goal[k]; } };
+  $('reset').onclick = function () { stopDemo(); st = newState(); scored = null; $('gameF').hidden = true; gameHint(); trac.set(0, 0, 0); for (var k in J.poses) { goal[k] = J.poses[k].value; $(k).value = goal[k]; } };
 
   function pct(x) { return Math.round(x * 100) + '%'; }
   function message(force) {
@@ -451,9 +522,9 @@
     if (st.block.indexOf('jam:') === 0) return J.jamMsg && J.jamMsg[st.block.slice(4)] || (st.block.length > 4 ? J.poses[st.block.slice(4)].name + '을 바꾸는 길이 뼈에 막혔습니다. ' : '뼈끼리 맞물려 더 움직이지 않습니다. ')
       + '억지로 밀지 말고 자세를 조금 되돌린 뒤 초록 화살표 방향의 힘으로 먼저 틈을 만드세요.';
     if (st.block === 'dir') return J.dirMsg || '당기는 방향이 어긋나 있습니다. 화면을 돌려 초록 화살표가 잘 보이게 한 뒤 그 방향으로 당기세요.';
-    if (st.block === 'muscle') return st.spasm > 0.2
+    if (st.block === 'muscle') return J.muscleMsg || (st.spasm > 0.2
       ? '급하게 힘을 줘 근육 경련이 생겼습니다. 힘을 유지하며 풀릴 때까지 기다리세요.'
-      : '근육 저항이 주는 힘보다 큽니다. 천천히 힘을 더 주거나 진정을 고려하세요.';
+      : '근육 저항이 주는 힘보다 큽니다. 천천히 힘을 더 주거나 진정을 고려하세요.');
     if (st.block.indexOf('need:') === 0) return J.gateMsg[st.block.slice(5)];
     if (force > 0 || st.progress > 0.02) return st.progress > J.gates[0].at - 0.02 ? '뼈가 관절 가장자리를 넘어가고 있습니다. 지금 동작을 천천히 이어 가세요.' : J.text.moving;
     return (J.look ? '탈구 자세: ' + J.look + '. ' : '') + J.text.start;
@@ -496,6 +567,7 @@
     if (J.tilt) mov.quaternion.multiply(new T.Quaternion().setFromAxisAngle(v(J.tilt.axis), rad(J.tilt.deg * (1 - st.progress))));
     // 경로 위 위치 + 당기는 동안 끌려 보이는 양(t cm)
     mov.position.copy(v(pathAt(J.path, st.progress)));
+    if (J.pathFollow) mov.position.applyQuaternion(mov.quaternion); // 팔을 굽혀도 전완 축을 따라 빠져 있음
     var axis = v(J.pull.dir).normalize(); if (J.pull.follow) axis.applyQuaternion(mov.quaternion);
     mov.position.addScaledVector(axis, t);
     seat.set(0, 0, 0);
@@ -540,10 +612,12 @@
 
     if (J.tendon) { (J.tendon.back ? drawBack : drawTendon)(st.tension); $('ten').value = st.tension; $('tenV').textContent = pct(st.tension); }
 
+    if (J.ligament) drawLigaments();
+
     toMov.copy(mov.matrixWorld).invert();
     var load = Math.min(1, st.load / J.loadFull), done = st.status === 'reduced';
-    press(mover, topIds, baseGrid, mov.matrixWorld, load, function (i) { return done && head.has(i) ? GREENED : BONE; });
-    var hit = press(base, rimIds, movGrid, toMov, load, function (i) { return socket.has(i) ? CART : BONE; });
+    press(mover, topIds, baseGrid, mov.matrixWorld, load, function (i) { return done && head.has(i) ? GREENED : moverTint(i); });
+    var hit = press(base, rimIds, movGrid, toMov, load, function (i) { return socket.has(i) ? CART : baseTint(i); });
     var pressed = hit.x > 0.1;
     if (pressed) ring.position.lerp(hit.at, ring.visible ? 0.2 : 1);
     ring.visible = pressed; ring.scale.setScalar(2.4 + (calm ? 0 : 0.4 * Math.sin(now / 160)));
@@ -559,9 +633,10 @@
       if (!J.push.fixed) at.applyMatrix4(mov.matrixWorld);
       thumb.set(J.push.out ? at : at.addScaledVector(to, -len - 2.5), to, len); // 2.5 = 화살촉
     } else if (thumb.g.visible) thumb.set(mov.position.clone().add(v(J.thumbFrom)), v(J.thumbFrom).negate().normalize(), 6);
-    var guide = !demo && $('hint').checked && st.status === 'dislocated';
+    if (game && !scored && st.status !== 'dislocated') gameOver();
+    var guide = !demo && !game && $('hint').checked && st.status === 'dislocated';
     answer.g.visible = guide;
-    answer.set(hp, axis, 20);
+    answer.set(hp, axis, J.pull.guide || 20);
     guideTurns(pose, guide);
 
     for (var k in pose) $(k + 'V').textContent = Math.round(pose[k]) + (J.poses[k].unit || '°');
@@ -571,7 +646,7 @@
     $('risk').value = st.risk; $('riskV').textContent = pct(st.risk);
     $('press').value = hit.x; $('pressV').textContent = pct(hit.x);
     $('msg').textContent = message(force);
-    $('gap').textContent = '관절면 어긋남 ' + (mov.position.distanceTo(seat) / META.scale).toFixed(1) + ' cm' + (pressed ? ' · 눌리는 곳: ' + where : '');
+    $('gap').textContent = '관절면 어긋남 ' + (mov.position.distanceTo(seat) / META.scale * (J.shrink || 1)).toFixed(1) + ' cm' + (J.sizeNote ? ' · ' + J.sizeNote : '') + (pressed ? ' · 눌리는 곳: ' + where : '');
 
     zoomCam.layers.set(0); zoomCam.layers.enable($('veil').checked ? GHOST : SOLID);
     // 관절 앞 7cm까지만 그려 팔다리가 관절면을 가리지 않게 함

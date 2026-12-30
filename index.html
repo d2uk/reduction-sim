@@ -70,6 +70,9 @@
   #sedL { margin-top: 12px; font-weight: 600; }
   #steps { margin: 6px 0; padding-left: 20px; }
   #steps button { width: 100%; text-align: left; margin: 2px 0; font-size: 12px; }
+  #gameT { margin: 6px 0; font-size: 12px; } #gameF { display: flex; gap: 6px; } #gameF[hidden], .game #demo, .game #hintL { display: none; }
+  #gameN { flex: 1; min-width: 0; font: inherit; padding: 6px; color: inherit; background: var(--control); border: 1px solid var(--control-line); border-radius: var(--radius); }
+  #ranks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } #ranks h2 { margin-top: 6px; } #ranks ol { margin: 0; padding-left: 20px; font-size: 12px; } #ranks .new { color: var(--focus); }
   #src { margin: 0; padding-left: 18px; font-size: 12px; } #src a { color: var(--guide-er); }
   .credit { color: var(--text-muted); font-size: 12px; }
   @media (pointer: coarse) {
@@ -104,6 +107,12 @@
       <ol id="steps"></ol>
       <button id="play">처음부터 재생</button></div>
 
+    <div id="game"><h2>도전 모드: 가장 적은 힘으로 정복하기</h2>
+      <button id="gameB" aria-pressed="false">도전 시작</button>
+      <p id="gameT" role="status"></p>
+      <form id="gameF" hidden><input id="gameN" maxlength="12" placeholder="이름(별명)" aria-label="이름(별명)" autocomplete="off"><button>기록 저장</button></form>
+      <div id="ranks"><div><h2 id="rankT0"></h2><ol id="rank0"></ol></div><div><h2 id="rankT1"></h2><ol id="rank1"></ol></div></div></div>
+
     <div id="poses"><h2>자세</h2></div>
     <p id="forceK" hidden><kbd>F</kbd> 힘 세게 <kbd>R</kbd> 힘 약하게 (누르는 동안 천천히 바뀌고, 떼면 유지)</p>
 
@@ -119,7 +128,7 @@
     <div class="row" id="riskR"><span>합병증 위험</span><meter id="risk" min="0" max="1" low="0.4" high="0.7" optimum="0"></meter><span id="riskV"></span></div></div>
 
     <div id="msg" role="status" aria-live="polite"></div>
-    <p id="opt"><label><input type="checkbox" id="hint" checked> 안내 화살표 보기</label>
+    <p id="opt"><label id="hintL"><input type="checkbox" id="hint" checked> 안내 화살표 보기</label>
       <label><input type="checkbox" id="veil" checked> 확대 화면에서 빠진 뼈 비쳐 보기</label>
       <span class="legend" id="legend"></span></p>
     <div><button id="letgo">손 놓기</button> <button id="reset">다시 시작</button></div>

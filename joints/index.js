@@ -3,6 +3,7 @@ var JOINTS = [
   { id: 'shoulder', name: '어깨 전방 탈구', ready: true },
   { id: 'shoulder-post', name: '어깨 후방 탈구', model: 'shoulder', ready: true },
   { id: 'elbow', name: '팔꿈치 후방 탈구', ready: true },
+  { id: 'pulled-elbow', name: '당겨진 팔꿈치(유아)', ready: true },
   { id: 'hip', name: '고관절 후방 탈구', ready: true },
   { id: 'patella', name: '슬개골 외측 탈구', ready: true },
   { id: 'ankle', name: '발목 후방 탈구', ready: true },
