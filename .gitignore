@@ -3,6 +3,7 @@
 !/.gitignore
 !/.nojekyll
 !/index.html
+!/help.html
 !/app.js
 !/sim.js
 !/contact.js

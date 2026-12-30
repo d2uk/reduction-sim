@@ -46,7 +46,7 @@ function tensionAt(t, pose, sedated) {
 }
 
 // inp.gap(자세, 진행도): 두 뼈의 최소 간격(cm). 주면 뼈가 맞물린 채 더 파고드는 움직임을 막음.
-// inp: { force 0..1, align 0..1(견인 방향과 팔 축의 일치도), sedated 참/거짓, pose: 목표 자세(도) }
+// inp: { force 0..1, align 0..1(견인 방향과 팔 축의 일치도), sedated 참/거짓, pose: 목표 자세(도), noRisk 참이면 합병증 위험을 계산하지 않음 }
 function step(s, inp, J, dt) {
   // 팔은 목표 자세로 maxTurn 이하의 속도로 따라감
   var turn = 0, k, jam = '', now;
@@ -112,6 +112,7 @@ function step(s, inp, J, dt) {
   if (jam) s.load = Math.max(s.load, 0.5); // 걸린 채 자세를 바꾸려는 힘
   s.risk += (f * (1 - a) * J.riskDir + Math.max(0, f - J.safeForce) * J.riskForce) * dt;
 
+  if (inp.noRisk) s.risk = 0;
   if (s.risk >= 1) { s.risk = 1; s.status = 'failed'; }
   else if (s.progress >= 1) { s.progress = 1; s.load = 0; s.status = 'reduced'; }
   return s;

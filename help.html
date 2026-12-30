@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>사용 설명 - 관절 정복 시뮬레이터</title>
+<style>
+  :root { --bg: #14181d; --surface: #1b2027; --line: #333b44; --text: #e6e9ec; --text-muted: #aeb7c0; --link: #4db8ff; color-scheme: dark; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.7 "Pretendard", "Malgun Gothic", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 64px; }
+  h1 { font-size: 24px; margin: 12px 0; } h2 { font-size: 19px; margin: 36px 0 8px; } h3 { font-size: 16px; margin: 0 0 6px; }
+  a { color: var(--link); } .back { display: inline-block; padding: 8px 0; }
+  li { margin: 4px 0; } ul, ol { padding-left: 22px; }
+  dl { margin: 0; } dt { font-weight: 600; margin-top: 10px; } dd { margin: 0; color: var(--text-muted); }
+  .note { border: 1px solid var(--line); background: var(--surface); padding: 10px 14px; border-radius: 6px; }
+  .joint { border-top: 1px solid var(--line); padding: 16px 0; } .joint p { margin: 2px 0; } .joint b { color: var(--text-muted); font-weight: 600; }
+  :focus-visible { outline: 2px solid #ffd54a; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← 시뮬레이터로 돌아가기</a>
+  <h1>관절 정복 시뮬레이터 사용 설명</h1>
+  <p>빠진 관절을 직접 당기고 돌리면서 뼈가 어디에 걸리고, 어떻게 해야 들어가는지 익히는 전공의 교육용 자료입니다. 환자의 왼쪽 관절을 기준으로 만들었고, 턱관절은 양쪽이 함께 빠진 상태입니다.</p>
+  <p class="note">술기 순서는 문헌을 따랐지만 각도, 힘, 위험 수치는 교육용 근사치입니다. 실제 시술 지침으로 쓰지 마세요.</p>
+
+  <h2>처음 해 보기</h2>
+  <ol>
+    <li>맨 위 목록에서 관절을 고릅니다.</li>
+    <li>'처음부터 재생'을 눌러 술기 시범을 한 번 봅니다. 단계를 누르면 그 단계의 동작만 볼 수 있습니다.</li>
+    <li>'다시 시작'을 누르고 직접 해 봅니다. 주황 공을 초록 화살표 방향으로 끌면서 자세를 바꿉니다.</li>
+    <li>걸리면 안내문을 읽습니다. 지금 부족한 동작이 무엇인지 알려 줍니다.</li>
+  </ol>
+
+  <h2>조작</h2>
+  <h3>휴대폰·태블릿</h3>
+  <ul>
+    <li>주황 공을 한 손가락으로 끌면 힘이 들어갑니다. 멀리 끌수록 세집니다.</li>
+    <li>공을 잡은 채 다른 손가락을 움직이면 자세가 함께 바뀝니다.</li>
+    <li>빈 곳을 끌면 화면이 돌아가고, 두 손가락을 벌리거나 오므리면 확대·축소됩니다.</li>
+    <li>자세 막대를 움직여도 됩니다.</li>
+  </ul>
+  <h3>컴퓨터</h3>
+  <ul>
+    <li>주황 공을 마우스로 끌면 힘이 들어갑니다.</li>
+    <li>당기는 중에 키보드를 누르면 자세가 함께 바뀝니다. 관절마다 쓰는 키는 아래에 있습니다.</li>
+    <li>빈 곳을 끌면 화면이 돌아가고, 마우스 휠로 확대·축소합니다.</li>
+  </ul>
+  <p>손을 놓아도 힘은 유지됩니다. 힘을 빼려면 '손 놓기'를 누르세요.</p>
+
+  <h2>화면 읽기</h2>
+  <dl>
+    <dt>화살표</dt><dd>초록은 힘을 줄 방향, 파랑과 보라는 자세를 바꿀 방향, 주황은 지금 주는 힘입니다. 힘의 방향이 틀리면 빨강으로 바뀝니다.</dd>
+    <dt>확대 화면</dt><dd>관절면을 가까이서 봅니다. 버튼으로 보는 방향을 바꾸고, '크게 보기'로 전체 화면과 자리를 바꿉니다.</dd>
+    <dt>접촉 압력</dt><dd>뼈끼리 눌리는 자리를 주황에서 빨강으로 칠합니다. 빨강에 가까울수록 세게 눌립니다.</dd>
+    <dt>힘줄 장력</dt><dd>슬개골에서만 나옵니다. 힘줄이 팽팽하면 빨강, 느슨하면 흰색입니다.</dd>
+    <dt>근육 저항</dt><dd>이보다 큰 힘을 줘야 뼈가 움직입니다. 급하게 당기거나 돌리면 경련이 생겨 저항이 커지고, 기다리면 풀립니다.</dd>
+    <dt>정복 진행</dt><dd>100%가 되면 정복입니다. 뼈가 가장자리를 넘으면 나머지는 저절로 들어갑니다.</dd>
+    <dt>합병증 위험</dt><dd>너무 세게 당기거나, 틀린 방향으로 당기거나, 걸린 채 계속 힘을 주면 쌓입니다. 100%가 되면 실패입니다.</dd>
+  </dl>
+
+  <h2>선택 항목</h2>
+  <dl>
+    <dt>진정 시행</dt><dd>근육 저항을 크게 줄입니다. 켰을 때와 껐을 때 필요한 힘을 비교해 보세요. 손가락에서는 마취로 표시됩니다.</dd>
+    <dt>합병증 위험 계산</dt><dd>휴대폰·태블릿에만 있습니다. 끄면 위험 막대가 사라지고 실패하지 않아, 동작 순서만 편하게 연습할 수 있습니다. 다시 켜면 0%부터 쌓입니다. 컴퓨터에서는 늘 켜져 있습니다.</dd>
+    <dt>안내 화살표 보기</dt><dd>끄면 도움 없이 연습할 수 있습니다.</dd>
+    <dt>확대 화면에서 빠진 뼈 비쳐 보기</dt><dd>빠진 뼈를 반투명하게 해서 뒤에 가린 관절면을 보여 줍니다.</dd>
+  </dl>
+
+  <h2>관절별 조작과 술기</h2>
+  <div id="joints"></div>
+  <noscript>이 부분은 자바스크립트를 켜야 보입니다.</noscript>
+
+  <h2>담지 못한 것</h2>
+  <ul>
+    <li>인대·관절낭·신경·혈관은 그리지 않았고, 동반 골절도 다루지 않습니다.</li>
+    <li>환자마다 다른 체격, 근력, 탈구 후 지난 시간은 반영하지 않습니다.</li>
+    <li>정복 전후의 신경혈관 검사와 영상 확인은 술기 단계의 글로만 안내합니다.</li>
+  </ul>
+  <p>관절별 참고 문헌은 시뮬레이터 조작판 맨 아래 '근거 문헌'에 있습니다.</p>
+  <p>뼈 모델: BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a> (단순화·변형함)</p>
+</main>
+<script src="joints/index.js"></script>
+<script>
+  var now = new URLSearchParams(location.search).get('joint'), box = document.getElementById('joints');
+  if (JOINTS.some(function (j) { return j.id === now; })) document.querySelector('.back').href = 'index.html?joint=' + now;
+  function line(to, name, text) {
+    var p = document.createElement('p'), b = document.createElement('b'); b.textContent = name + ': '; p.append(b, text); to.append(p);
+  }
+  // 관절 파일은 모두 JOINT 라는 이름을 쓰므로 하나씩 읽고 바로 그림
+  (function next(i) {
+    var o = JOINTS[i]; if (!o) return;
+    var s = document.createElement('script'); s.src = 'joints/' + o.id + '.js';
+    s.onerror = function () { next(i + 1); };
+    s.onload = function () {
+      var J = JOINT, d = document.createElement('section'), h = document.createElement('h3'), a = document.createElement('a'), ks = Object.keys(J.poses);
+      d.className = 'joint'; a.href = 'index.html?joint=' + o.id; a.textContent = J.name; h.append(a); d.append(h);
+      if (J.look) line(d, '탈구 자세', J.look);
+      line(d, '주황 공', J.pull.part + ' ' + J.pull.name);
+      line(d, '자세 끌기', (J.drag.x ? '좌우 ' + J.poses[J.drag.x].name + ', ' : '') + '위아래 ' + J.poses[J.drag.y].name);
+      // app.js 의 keyMap 과 같은 순서
+      line(d, '키보드', [J.drag.x, J.drag.y].concat(ks.filter(function (k) { return k !== J.drag.x && k !== J.drag.y; })).map(function (k, n) {
+        return k && ['A·D', 'S·W', 'Q·E', 'Z·C'][n] + ' ' + J.poses[k].name; }).filter(Boolean).join(', '));
+      line(d, '술기', J.techniques.map(function (t) { return t.name; }).join(' / '));
+      box.append(d); next(i + 1);
+    };
+    document.body.append(s);
+  })(0);
+</script>
+</body>
+</html>

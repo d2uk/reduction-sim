@@ -34,11 +34,15 @@
   #views { position: absolute; right: 6px; bottom: 6px; }
   #main, #zoom { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #joint { font-weight: 600; }
+  #top { display: flex; gap: 6px; } #top select { flex: 1; min-width: 0; }
+  #about { display: flex; align-items: center; padding: 0 10px; white-space: nowrap; color: var(--text); background: var(--control);
+    border: 1px solid var(--control-line); border-radius: var(--radius); text-decoration: none; }
+  #about:hover { background: var(--control-hover); }
   select { font: inherit; width: 100%; padding: 6px; background: var(--control); color: inherit; border: 1px solid var(--control-line); border-radius: var(--radius); }
   h2 { font-size: 12px; margin: 12px 0 4px; color: var(--text-muted); font-weight: 600; }
   label { display: block; }
   .row { display: grid; grid-template-columns: 104px 1fr 44px; align-items: center; gap: 6px; }
-  .row[hidden] { display: none; }
+  .row[hidden], #riskL[hidden] { display: none; }
   .row input, .row meter, .row progress { width: 100%; }
   .row span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
   /* 안내와 상태는 스크롤해도 맨 위에 보이게 */
@@ -65,7 +69,7 @@
   .credit { color: var(--text-muted); font-size: 12px; }
   @media (pointer: coarse) {
     button { min-height: 40px; } select { min-height: 44px; }
-    .row input { height: 36px; touch-action: pan-y; } #sedL, #opt label { padding: 8px 0; }
+    .row input { height: 36px; touch-action: pan-y; } #sedL, #riskL, #opt label { padding: 8px 0; }
   }
   @media (max-width: 700px) and (orientation: portrait) {
     :root { --big: 0 0 56% 0; --small: 44% 0 34% 0; --rest: 66% 0 0 0; }
@@ -88,7 +92,7 @@
     <div id="views"></div>
   </div>
   <div id="panel">
-    <select id="joint" aria-label="관절 선택"></select>
+    <div id="top"><select id="joint" aria-label="관절 선택"></select><a id="about" href="help.html">사용 설명</a></div>
 
     <div id="demo"><h2>술기 시범</h2>
       <select id="tech" aria-label="술기 선택"></select>
@@ -98,6 +102,7 @@
     <div id="poses"><h2>자세</h2></div>
 
     <label id="sedL"><input type="checkbox" id="sed"> <span id="sedT">진정 시행(근육 저항이 줄어듦)</span></label>
+    <label id="riskL" hidden><input type="checkbox" id="riskOn" checked> 합병증 위험 계산(끄면 실패하지 않음)</label>
 
     <div id="state">
     <div class="row"><span id="forceN"></span><meter id="force" min="0" max="1"></meter><span id="forceV"></span></div>
@@ -105,7 +110,7 @@
     <div class="row"><span>접촉 압력</span><meter id="press" min="0" max="1" low="0.33" high="0.66" optimum="0"></meter><span id="pressV"></span></div>
     <div class="row" id="tenR" hidden><span>힘줄 장력</span><meter id="ten" min="0" max="1" low="0.33" high="0.66" optimum="0"></meter><span id="tenV"></span></div>
     <div class="row"><span>정복 진행</span><progress id="prog" max="1" value="0"></progress><span id="progV"></span></div>
-    <div class="row"><span>합병증 위험</span><meter id="risk" min="0" max="1" low="0.4" high="0.7" optimum="0"></meter><span id="riskV"></span></div></div>
+    <div class="row" id="riskR"><span>합병증 위험</span><meter id="risk" min="0" max="1" low="0.4" high="0.7" optimum="0"></meter><span id="riskV"></span></div></div>
 
     <div id="msg" role="status" aria-live="polite"></div>
     <p id="opt"><label><input type="checkbox" id="hint" checked> 안내 화살표 보기</label>

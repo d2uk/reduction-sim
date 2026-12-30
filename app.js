@@ -24,6 +24,15 @@
     var b = document.createElement('button'); b.textContent = k; b.dataset.v = k; b.setAttribute('aria-pressed', !$('views').children.length); $('views').append(b);
   });
   var touch = matchMedia('(pointer: coarse)').matches;
+  $('about').href = 'help.html?joint=' + JOINT_ID;
+  // 합병증 위험 끄기는 터치 화면에서만. 관절을 바꾸면 페이지를 새로 읽으므로 선택을 저장함(저장이 막힌 브라우저에서는 켜진 채 시작)
+  var riskEl = $('riskOn');
+  if (touch) {
+    $('riskL').hidden = false;
+    try { riskEl.checked = localStorage.getItem('riskOn') !== '0'; } catch (e) {}
+    riskEl.onchange = function () { $('riskR').hidden = !riskEl.checked; try { localStorage.setItem('riskOn', riskEl.checked ? '1' : '0'); } catch (e) {} };
+    riskEl.onchange();
+  }
   // 키보드: 좌우로 끄는 자세, 상하로 끄는 자세, 나머지 순서
   var keyMap = {}, names = [];
   [J.drag.x, J.drag.y].concat(Object.keys(J.poses).filter(function (k) { return k !== J.drag.x && k !== J.drag.y; })).forEach(function (k, i) {
@@ -396,7 +405,7 @@
   function message(force) {
     var m = $('msg');
     m.className = st.status === 'reduced' ? 'ok' : st.status === 'failed' ? 'fail' : '';
-    if (st.status === 'reduced') return '정복 성공. 소요 ' + st.time.toFixed(1) + '초, 최대 힘 ' + pct(st.peak) + ', 위험 누적 ' + pct(st.risk) + '.';
+    if (st.status === 'reduced') return '정복 성공. 소요 ' + st.time.toFixed(1) + '초, 최대 힘 ' + pct(st.peak) + (riskEl.checked ? ', 위험 누적 ' + pct(st.risk) : '') + '.';
     if (st.status === 'failed') return '실패. 무리한 힘으로 합병증(골절, 신경 손상) 위험 한계를 넘었습니다.';
     if (demo) return tech().name + ' ' + (demo.i + 1) + '단계: ' + tech().steps[demo.i].text;
     if (st.block === 'trap') return J.trapMsg;
@@ -476,7 +485,7 @@
     if (st.status !== 'dislocated') trac.set(0, 0, 0);
     var force = trac.length(); dir.normalize();
     var align = force > 0 ? Math.max(0, dir.dot(axis)) : 0;
-    step(st, { force: force, align: align, sedated: $('sed').checked, pose: goal,
+    step(st, { force: force, align: align, sedated: $('sed').checked, noRisk: !riskEl.checked, pose: goal,
       gap: function (q, p) { return boneGap(q, p, tug); } }, J, dt);
     var pose = st.pose, p = st.progress, want = st.status === 'dislocated' ? force * align * J.give * Math.max(0, 1 - p / J.gates[0].at) : 0;
     want = tug + (want - tug) * Math.min(1, dt * 10);
