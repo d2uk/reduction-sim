@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>관절 정복 시뮬레이터</title>
+<style>
+  /* 색은 여기서만 정함. app.js 도 --bg, --bg-deep, --guide-*, --force* 를 읽어 3D 화살표에 씀 */
+  :root {
+    --bg: #14181d; --bg-deep: #0d1014; --surface: #1b2027; --line: #333b44; --tag-bg: #14181dcc;
+    --text: #e6e9ec; --text-muted: #aeb7c0;
+    --control: #252c35; --control-hover: #323b46; --control-line: #75828f; --selected: #1f5f8b; --focus: #ffd54a;
+    --ok: #1f4d33; --fail: #5a2626;
+    --guide-pull: #3ddc84; --guide-er: #4db8ff; --guide-lift: #d58bff; --stress-low: #ff9d00; --stress-high: #d40000; --force: #ff8a1f; --force-wrong: #ff3b30;
+    --radius: 6px;
+    /* 큰 화면, 작은 화면, 조작판의 위치(위 오른쪽 아래 왼쪽). '크게 보기'는 앞의 둘을 바꿈 */
+    --big: 0 400px 0 0; --small: 0 0 calc(100% - 320px) calc(100% - 400px); --rest: 320px 0 0 calc(100% - 400px);
+    color-scheme: dark; accent-color: var(--guide-er);
+  }
+  html, body { overscroll-behavior: none; margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font: 14px/1.5 "Pretendard", "Malgun Gothic", sans-serif; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #main, #zoom, #panel { position: fixed; }
+  #main, .swap #zoom { inset: var(--big); } #zoom, .swap #main { inset: var(--small); } #panel { inset: var(--rest); }
+  #main, #zoom { touch-action: none; }
+  #zoom { border-left: 1px solid var(--line); } .swap #help { display: none; }
+  #panel { overflow-y: auto; background: var(--surface); border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line); padding: 10px 14px; }
+  .tag { position: absolute; left: 10px; top: 8px; pointer-events: none; color: var(--text-muted);
+    background: var(--tag-bg); padding: 1px 6px; border-radius: var(--radius); max-width: calc(100% - 32px); }
+  #swap { position: absolute; right: 6px; top: 6px; }
+  #gap { max-width: calc(100% - 124px); }
+  #views { position: absolute; right: 6px; bottom: 6px; }
+  #main, #zoom { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #joint { font-weight: 600; }
+  select { font: inherit; width: 100%; padding: 6px; background: var(--control); color: inherit; border: 1px solid var(--control-line); border-radius: var(--radius); }
+  h2 { font-size: 12px; margin: 12px 0 4px; color: var(--text-muted); font-weight: 600; }
+  label { display: block; }
+  .row { display: grid; grid-template-columns: 104px 1fr 44px; align-items: center; gap: 6px; }
+  .row[hidden] { display: none; }
+  .row input, .row meter, .row progress { width: 100%; }
+  .row span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  /* 안내와 상태는 스크롤해도 맨 위에 보이게 */
+  #panel { display: flex; flex-direction: column; padding-top: 0; }
+  #panel > * { flex: none; }
+  #msg { order: -2; position: sticky; top: 0; z-index: 1; margin: 0 -14px; padding: 8px 14px; background: var(--control); min-height: 4.5em; }
+  #state { order: -1; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; font-size: 12px; margin: 6px 0; }
+  #state .row { grid-template-columns: 62px 1fr 34px; }
+  #msg.ok { background: var(--ok); } #msg.fail { background: var(--fail); }
+  button { font: inherit; padding: 4px 12px; cursor: pointer; color: var(--text); background: var(--control);
+    border: 1px solid var(--control-line); border-radius: var(--radius); }
+  button:hover, select:hover { background: var(--control-hover); }
+  button:active, button[aria-pressed=true] { background: var(--selected); border-color: var(--text); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  #views { display: flex; gap: 4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0 12px; }
+  .legend span::before { content: "■ "; }
+  #scale { position: absolute; left: 10px; bottom: 10px; font-size: 12px; color: var(--text-muted); background: var(--tag-bg); padding: 1px 6px; border-radius: var(--radius); pointer-events: none; }
+  #scale i { display: inline-block; width: 64px; height: 10px; background: linear-gradient(90deg, var(--stress-low), var(--stress-high)); }
+  #sedL { margin-top: 12px; font-weight: 600; }
+  #steps { margin: 6px 0; padding-left: 20px; }
+  #steps button { width: 100%; text-align: left; margin: 2px 0; font-size: 12px; }
+  #src { margin: 0; padding-left: 18px; font-size: 12px; } #src a { color: var(--guide-er); }
+  .credit { color: var(--text-muted); font-size: 12px; }
+  @media (pointer: coarse) {
+    button { min-height: 40px; } select { min-height: 44px; }
+    .row input { height: 36px; touch-action: pan-y; } #sedL, #opt label { padding: 8px 0; }
+  }
+  @media (max-width: 700px) and (orientation: portrait) {
+    :root { --big: 0 0 56% 0; --small: 44% 0 34% 0; --rest: 66% 0 0 0; }
+    #zoom { border: 0; border-top: 1px solid var(--line); }
+    #panel { border-left: 0; } #msg { min-height: 0; }
+    .tag { font-size: 12px; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    :root { --big: 0 42% 0 0; --small: 0 0 56% 58%; --rest: 44% 0 0 58%; } .tag { font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div id="main"><canvas></canvas><div class="tag" id="help"></div></div>
+  <div id="zoom">
+    <canvas></canvas>
+    <div class="tag" id="gap"></div>
+    <div id="scale"><span id="scaleT">접촉 압력</span> <i></i></div>
+    <button id="swap">크게 보기</button>
+    <div id="views"></div>
+  </div>
+  <div id="panel">
+    <select id="joint" aria-label="관절 선택"></select>
+
+    <div id="demo"><h2>술기 시범</h2>
+      <select id="tech" aria-label="술기 선택"></select>
+      <ol id="steps"></ol>
+      <button id="play">처음부터 재생</button></div>
+
+    <div id="poses"><h2>자세</h2></div>
+
+    <label id="sedL"><input type="checkbox" id="sed"> <span id="sedT">진정 시행(근육 저항이 줄어듦)</span></label>
+
+    <div id="state">
+    <div class="row"><span id="forceN"></span><meter id="force" min="0" max="1"></meter><span id="forceV"></span></div>
+    <div class="row"><span>근육 저항</span><meter id="res" min="0" max="1.5"></meter><span id="resV"></span></div>
+    <div class="row"><span>접촉 압력</span><meter id="press" min="0" max="1" low="0.33" high="0.66" optimum="0"></meter><span id="pressV"></span></div>
+    <div class="row" id="tenR" hidden><span>힘줄 장력</span><meter id="ten" min="0" max="1" low="0.33" high="0.66" optimum="0"></meter><span id="tenV"></span></div>
+    <div class="row"><span>정복 진행</span><progress id="prog" max="1" value="0"></progress><span id="progV"></span></div>
+    <div class="row"><span>합병증 위험</span><meter id="risk" min="0" max="1" low="0.4" high="0.7" optimum="0"></meter><span id="riskV"></span></div></div>
+
+    <div id="msg" role="status" aria-live="polite"></div>
+    <p id="opt"><label><input type="checkbox" id="hint" checked> 안내 화살표 보기</label>
+      <label><input type="checkbox" id="veil" checked> 확대 화면에서 빠진 뼈 비쳐 보기</label>
+      <span class="legend" id="legend"></span></p>
+    <div><button id="letgo">손 놓기</button> <button id="reset">다시 시작</button></div>
+    <h2>근거 문헌</h2>
+    <ul id="src"></ul>
+    <p class="credit">술기 순서는 위 문헌을 따랐고, 각도와 힘은 교육용 근사치입니다. 문헌에 없는 값이 많으므로 실제 시술 지침으로 쓰지 마세요.</p>
+    <p class="credit">뼈 모델: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (단순화·변형함)</p>
+  </div>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="contact.js"></script>
+<script src="sim.js"></script>
+<script src="joints/index.js"></script>
+<script>
+  // ?joint=<id> 로 고른 관절의 파일만 차례대로 읽음
+  var want = new URLSearchParams(location.search).get('joint');
+  var JOINT_ID = (JOINTS.find(function (j) { return j.ready && j.id === want; }) || JOINTS[0]).id;
+  var MODEL_ID = JOINTS.find(function (j) { return j.id === JOINT_ID; }).model || JOINT_ID; // 다른 관절과 뼈 모델을 같이 쓸 때
+  ['models/' + MODEL_ID + '.js', 'joints/' + JOINT_ID + '.js', 'app.js'].forEach(function (src) {
+    var s = document.createElement('script'); s.src = src; s.async = false; document.body.append(s);
+  });
+</script>
+</body>
+</html>

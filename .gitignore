@@ -1,0 +1,11 @@
+# 웹에는 시뮬레이터만 올림
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/app.js
+!/sim.js
+!/contact.js
+!/joints/
+!/models/
+!/vendor/
