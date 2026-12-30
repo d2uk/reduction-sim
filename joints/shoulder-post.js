@@ -2,8 +2,8 @@
 var JOINT = {
   name: '어깨 후방 탈구 (좌측)',
   poses: {
-    abd: { name: '외전', min: 0, max: 120, value: 5 },
-    er: { name: '외회전(-는 내회전)', min: -80, max: 60, value: -50 },
+    abd: { name: '외전', ends: ['내전', '외전'], min: 0, max: 120, value: 5 },
+    er: { name: '외회전(-는 내회전)', ends: ['내회전', '외회전'], min: -80, max: 60, value: -50 },
     push: { name: '골두 앞으로 밀기', min: 0, max: 100, value: 0, unit: '%' }
   },
   look: '내전·내회전, 수동 외회전 불가',
@@ -12,7 +12,7 @@ var JOINT = {
   posePart: '전완', roles: { mover: 'pull', limb: 'pose' },
   push: { pose: 'push', at: [-0.5, 0, -5], dir: [0, 0, 1], fixed: true },
   guides: [{ pose: 'abd', name: '외전', color: 'guide-lift', point: [0, -22, 0] }, { pose: 'er', name: '회전', color: 'guide-er', point: [0, -27.8, 24] }],
-  camera: { pos: [98, 10, 62], target: [-6, -10, 0] }, lift: ['abd'], zoomTarget: [-0.8, -0.3, -0.8],
+  camera: { pos: [42, 10, 108], target: [-6, -10, 0] }, lift: ['abd'], zoomTarget: [-0.8, -0.3, -0.8],
   skin: [{ on: 'scene', c: [-18, -9.5, 2.5], s: [18.8, 28.8, 13.5] }, { on: 'move', a: [0, -2, 0], b: [0, -26, 0], r: 4.6 }, { on: 'move', part: 'limb', a: [0, -27.8, 0], b: [0, -27.8, 24], r: 3.6 }],
   seat: '관절와',
   drag: { x: 'er', y: 'abd' },

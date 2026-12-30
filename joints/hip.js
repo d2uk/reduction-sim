@@ -3,8 +3,8 @@ var JOINT = {
   name: '고관절 후방 탈구 (좌측)',
   poses: {
     flex: { name: '굴곡', min: 0, max: 110, value: 40 },
-    ir: { name: '내회전', min: -30, max: 40, value: 15 },
-    add: { name: '내전', min: -20, max: 20, value: 8 },
+    ir: { name: '내회전', ends: ['외회전', '내회전'], min: -30, max: 40, value: 15 },
+    add: { name: '내전', ends: ['외전', '내전'], side: -1, min: -20, max: 20, value: 8 },
     push: { name: '외측 견인', min: 0, max: 100, value: 0, unit: '%' }
   },
   look: '굴곡·내전·내회전, 다리 단축',

@@ -2,9 +2,9 @@
 var JOINT = {
   name: '전방 어깨 탈구 (좌측)',
   poses: { // 자세 슬라이더(도)
-    abd: { name: '외전', min: 0, max: 150, value: 20 },
+    abd: { name: '외전', ends: ['내전', '외전'], side: 1, min: 0, max: 150, value: 20 },
     flex: { name: '굴곡', min: 0, max: 90, value: 0 },
-    er: { name: '외회전', min: -60, max: 90, value: 20 }
+    er: { name: '외회전', ends: ['내회전', '외회전'], min: -60, max: 90, value: 20 }
   },
   look: '약간 외전·외회전, 견봉이 도드라짐', // 각도는 근사치
   rotate: [['abd', [0, 0, 1]], ['flex', [-1, 0, 0]], ['er', [0, 1, 0]]], // 빠진 뼈의 회전: [자세, 축, 원본 각도]

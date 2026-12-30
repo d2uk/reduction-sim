@@ -3,7 +3,7 @@
 var JOINT = {
   name: '손가락 PIP 배측 탈구 (좌측 중지)',
   poses: {
-    flex: { name: '굴곡(-는 과신전)', min: -70, max: 90, value: -20 },
+    flex: { name: '굴곡(-는 과신전)', ends: ['과신전', '굴곡'], min: -70, max: 90, value: -20 },
     axial: { name: '종축 견인', min: 0, max: 100, value: 0, unit: '%' }
   },
   rotate: [['flex', [-1, 0, 0], 9.1]],

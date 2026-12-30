@@ -17,11 +17,23 @@
   Object.keys(J.poses).forEach(function (k) {
     var p = J.poses[k], row = document.createElement('label');
     row.className = 'row';
-    row.innerHTML = '<span>' + p.name + '</span><input type="range" id="' + k + '" min="' + p.min + '" max="' + p.max + '" value="' + p.value + '"><span id="' + k + 'V"></span>';
+    row.innerHTML = '<span>' + p.name + '</span><input type="range" id="' + k + '" min="' + p.min + '" max="' + p.max + '" value="' + p.value + '"><span id="' + k + 'V"></span><small id="' + k + 'E"></small>';
     $('poses').append(row);
   });
   Object.keys(J.views).forEach(function (k) {
     var b = document.createElement('button'); b.textContent = k; b.dataset.v = k; b.setAttribute('aria-pressed', !$('views').children.length); $('views').append(b);
+  });
+  // 좌우 반전: 모델은 왼쪽 하나뿐이라 그림을 거울처럼 뒤집고, 화면을 누른 위치도 같은 만큼 뒤집어 모든 조작이 그대로 맞게 함
+  var flipped = false;
+  try { flipped = localStorage.getItem('side') === 'right'; } catch (e) {}
+  function showSide() { document.body.classList.toggle('flip', flipped); $('side').textContent = flipped ? '우측' : '좌측'; showKeys(); }
+  $('side').onclick = function () { flipped = !flipped; try { localStorage.setItem('side', flipped ? 'right' : 'left'); } catch (e) {} showSide(); };
+  ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(function (type) {
+    window.addEventListener(type, function (e) {
+      var el = flipped && e.target.closest && e.target.closest('#main, #zoom'); if (!el) return;
+      var r = el.getBoundingClientRect(), x = r.left + r.right - e.clientX;
+      Object.defineProperty(e, 'clientX', { value: x }); Object.defineProperty(e, 'pageX', { value: x });
+    }, true);
   });
   var touch = matchMedia('(pointer: coarse)').matches;
   $('about').href = 'help.html?joint=' + JOINT_ID;
@@ -35,11 +47,16 @@
   }
   // 키보드: 좌우로 끄는 자세, 상하로 끄는 자세, 나머지 순서
   var keyMap = {}, names = [];
-  [J.drag.x, J.drag.y].concat(Object.keys(J.poses).filter(function (k) { return k !== J.drag.x && k !== J.drag.y; })).forEach(function (k, i) {
-    if (!k) return;
-    var c = ['AD', 'SW', 'QE', 'ZC'][i];
-    keyMap['Key' + c[0]] = [k, -1]; keyMap['Key' + c[1]] = [k, 1]; names.push(c[0] + '·' + c[1] + ' ' + J.poses[k].name);
-  });
+  function showKeys() { // 글쇠, 막대 방향, 막대 양 끝의 이름을 함께 맞춤
+    keyMap = {}; names = [];
+    keyRows(J, flipped).forEach(function (r) {
+      var d = r.rev ? 1 : -1, box = $(r.pose + 'E');
+      keyMap['Key' + r.keys[0]] = [r.pose, d]; keyMap['Key' + r.keys[1]] = [r.pose, -d]; names.push(r.keys[0] + '·' + r.keys[1] + ' ' + J.poses[r.pose].name);
+      $(r.pose).style.direction = r.rev ? 'rtl' : '';
+      box.textContent = ''; r.ends.forEach(function (n, i) { var e = document.createElement('span'), b = document.createElement('kbd'); b.textContent = r.keys[i]; if (!touch) e.append(b, ' '); e.append(n); box.append(e); });
+    });
+  }
+  showSide();
   var dragText = (J.drag.x ? '좌우로 끌면 ' + J.poses[J.drag.x].name + ', ' : '') + '위아래로 끌면 ' + J.poses[J.drag.y].name;
   $('help').textContent = '주황 공(' + J.pull.part + ')을 끌면 ' + J.pull.name + (touch
     ? ', 동시에 다른 손가락을 ' + dragText + '. 빈 곳은 화면 회전'
@@ -195,8 +212,23 @@
       g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; g.computeVertexNormals();
     };
   }
-  var N1 = 60, N2 = 14, quad = J.tendon && cord(N1), patellar = J.tendon && cord(N2), X = new T.Vector3(1, 0, 0);
-  if (J.tendon) { $('tenR').hidden = false; $('scaleT').textContent = '접촉 압력·힘줄 장력'; }
+  var N1 = 60, N2 = 14, quad = J.tendon && cord(N1), patellar = J.tendon && !J.tendon.back && cord(N2), X = new T.Vector3(1, 0, 0);
+  if (J.tendon) { $('tenR').hidden = false; if (J.tendon.name) $('tenN').textContent = J.tendon.name; $('scaleT').textContent = '접촉 압력·' + $('tenN').textContent; }
+  function drawBack(tension) { // 뼈 뒤로 지나 빠진 뼈에 붙는 근육(삼두근, 종아리)
+    var D = J.tendon, B = D.belly, start = v(D.origin), side = X.clone().applyQuaternion(mov.quaternion);
+    if (D.originLink !== undefined) { var g = links[D.originLink]; start.sub(g.position).applyQuaternion(g.quaternion).add(g.position); }
+    var pts = new T.CatmullRomCurve3([start].concat(D.via.map(v),[v(D.top).applyMatrix4(mov.matrixWorld)]), false, 'centripetal').getSpacedPoints(N1 - 1);
+    pts.forEach(function (p, i) { // 받는 뼈 뒷면을 뚫지 않게 뒤에서부터 닿는 곳까지만 들어감
+      if (p.y > 6.5 || i === N1 - 1) return;
+      for (var z = -6; z < p.z && Math.min(sampleGrid(baseGrid, p.x - 0.7, p.y, z), sampleGrid(baseGrid, p.x, p.y, z), sampleGrid(baseGrid, p.x + 0.7, p.y, z)) > 0.4; z += 0.1);
+      p.z = Math.min(p.z, z);
+    });
+    for (var r = 0; r < 4; r++) for (var i = 1; i < N1 - 1; i++) pts[i].multiplyScalar(2).add(pts[i - 1]).add(pts[i + 1]).multiplyScalar(0.25);
+    quad(pts, function (u) { // 위는 근육, 아래는 힘줄
+      var m = 1 - T.MathUtils.smoothstep(u, B.from, B.to), b = Math.sin(Math.PI * Math.min(1, u / B.to));
+      return [0.9 + m * (B.w * b - 0.3), 0.2 + m * B.d * b, m];
+    }, function (u) { return X.clone().lerp(side, T.MathUtils.smoothstep(u, 0.7, 1)); }, tension);
+  }
   function drawTendon(tension) {
     var D = J.tendon, at = function (p, i) { return v(p).sub(links[i].position).applyQuaternion(links[i].quaternion).add(links[i].position); };
     var top = v(D.top).applyMatrix4(mov.matrixWorld), bottom = v(D.bottom).applyMatrix4(mov.matrixWorld), side = X.clone().applyQuaternion(mov.quaternion);
@@ -499,7 +531,7 @@
       mainCam.position.y += up; mainCtl.target.y += up; mainCtl.update();
     }
 
-    if (J.tendon) { drawTendon(st.tension); $('ten').value = st.tension; $('tenV').textContent = pct(st.tension); }
+    if (J.tendon) { (J.tendon.back ? drawBack : drawTendon)(st.tension); $('ten').value = st.tension; $('tenV').textContent = pct(st.tension); }
 
     toMov.copy(mov.matrixWorld).invert();
     var load = Math.min(1, st.load / J.loadFull), done = st.status === 'reduced';

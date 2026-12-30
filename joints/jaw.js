@@ -2,7 +2,7 @@
 var JOINT = {
   name: '턱관절 전방 탈구 (양측)',
   poses: {
-    open: { name: '입 벌림', min: 0, max: 40, value: 30 },
+    open: { name: '입 벌림', ends: ['다물기', '벌리기'], min: 0, max: 40, value: 30 },
     back: { name: '뒤로 밀기', min: 0, max: 100, value: 0, unit: '%' }
   },
   rotate: [['open', [1, 0, 0]]],

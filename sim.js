@@ -40,9 +40,10 @@ function pathAt(path, p) {
   return [1, 2, 3].map(function (k) { return a[k] + (b[k] - a[k]) * x; });
 }
 
-// 힘줄 장력 0..1: 무릎을 굽힐수록 팽팽하고, 이웃 관절을 굽히거나 진정하면 느슨해짐
+// 힘줄·근육 장력 0..1: tight 중 가장 팽팽한 조건이 정하고(base 는 늘 남는 몫), 이웃 관절을 굽히거나(ease) 진정하면 느슨해짐
 function tensionAt(t, pose, sedated) {
-  return ramp(pose[t.tight.pose], t.tight.from, t.tight.to) * (1 - t.ease.cut * ramp(pose[t.ease.pose], t.ease.from, t.ease.to)) * (sedated ? t.sedated : 1);
+  var x = Math.max.apply(null, [].concat(t.tight).map(function (r) { return ramp(pose[r.pose], r.from, r.to); })), b = t.base || 0;
+  return (b + (1 - b) * x) * (t.ease ? 1 - t.ease.cut * ramp(pose[t.ease.pose], t.ease.from, t.ease.to) : 1) * (sedated ? t.sedated : 1);
 }
 
 // inp.gap(자세, 진행도): 두 뼈의 최소 간격(cm). 주면 뼈가 맞물린 채 더 파고드는 움직임을 막음.
@@ -64,7 +65,7 @@ function step(s, inp, J, dt) {
     s.pose[k] += d; if (J.poses[k].unit !== '%') turn = Math.max(turn, Math.abs(d) / dt);
   }
   s.load = 0;
-  if (J.tendon) s.tension = tensionAt(J.tendon, s.pose, inp.sedated);
+  if (J.tendon) s.tension = tensionAt(J.tendon, s.pose, inp.sedated) * (J.tendon.seated === undefined ? 1 : 1 - (1 - J.tendon.seated) * s.progress); // seated: 정복된 뒤 남는 비율
   if (s.status !== 'dislocated') return s;
   var sed = inp.sedated ? J.sedated : 1, f = inp.force, a = Math.max(0, inp.align);
 
@@ -77,6 +78,7 @@ function step(s, inp, J, dt) {
 
   s.resistance = J.baseResistance * sed * (1 + s.spasm);
   if (J.relax) s.resistance *= 1 - J.relax.cut * ramp(s.pose[J.relax.pose], J.relax.from, J.relax.to); // 이웃 관절을 굽혀 근육을 이완
+  if (J.tendon && J.tendon.pull) s.resistance *= 1 + J.tendon.pull * s.tension; // 팽팽한 근육이 견인을 되당김
   var help = J.assist ? J.assist.force * ramp(s.pose[J.assist.pose], J.assist.from, J.assist.to) : 0;
   var eff = f * a + help - s.resistance, was = s.open, at = Object.assign({ force: f * 100, slack: 100 * (1 - (s.tension || 0)) }, s.pose);
   var limit = 1, o = { v: 1, by: '' };
