@@ -149,7 +149,7 @@
 <script src="sim.js"></script>
 <script src="joints/index.js"></script>
 <script>
-  var RANK_API = ''; // 교실 순위 서버(server/) 주소. 비어 있으면 교실 기능을 숨기고 이 기기의 기록만 씀
+  var RANK_API = 'https://reduction-sim-rank.d2uk.workers.dev'; // 교실 순위 서버(server/) 주소. 비어 있으면 교실 기능을 숨기고 이 기기의 기록만 씀
   // ?joint=<id> 로 고른 관절의 파일만 차례대로 읽음
   var want = new URLSearchParams(location.search).get('joint');
   var JOINT_ID = (JOINTS.find(function (j) { return j.ready && j.id === want; }) || JOINTS[0]).id;
