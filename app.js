@@ -646,7 +646,6 @@
     var force = trac.length(); dir.normalize();
     if (J.pull.toward && force > 0.02) share = shareOf(dir);
     var axis = pullAxis(share);
-    if (J.pull.toward) handle.position.copy(v(J.pull.handle)).lerp(v(J.pull.near), share); // 받는 뼈 축으로 당길수록 관절 가까이 잡음
     var align = force > 0 ? Math.max(0, dir.dot(axis)) : 0;
     step(st, { force: force, align: align, along: T.MathUtils.clamp(share * 2, 0, 1), sedated: $('sed').checked, noRisk: !riskEl.checked, pose: goal,
       gap: function (q, p) { return boneGap(q, p, tug); } }, J, dt);
