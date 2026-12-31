@@ -168,6 +168,24 @@
     var limb = grab(model(mov, 'limb', cartilage('limb') ? painted : bone), 'limb');
     if (cartilage('limb')) paint(limb, 'limb');
   }
+  var handView = false, handTarget = new T.Vector3();
+  if (MODELS.handCartilage) {
+    var shell = new T.MeshStandardMaterial({ color: CART, transparent: true, opacity: 0.28, depthWrite: false });
+    grab(model(mov, 'handCartilage', shell), 'limb');
+    $('handShellLabel').hidden = false;
+    $('handShell').onchange = function () { shell.visible = this.checked; };
+    $('handShell').onchange();
+    var handButton = document.createElement('button');
+    handButton.textContent = '손 골화'; handButton.dataset.v = 'hand';
+    handButton.setAttribute('aria-pressed', 'false'); $('views').append(handButton);
+  }
+  function followHand(reset) {
+    handTarget.set(3.6, -32.4, 7.5).applyQuaternion(mov.quaternion).add(mov.position);
+    if (reset) zoomCam.position.set(0, 8, 34).applyQuaternion(mov.quaternion).add(handTarget);
+    else zoomCam.position.sub(zoomCtl.target).add(handTarget);
+    zoomCtl.target.copy(handTarget);
+    zoomCtl.update();
+  }
 
   var baseGrid = grid(base, [-7, -7, -7], [7, 7, 7]), movGrid = grid(mover, [-7, -7, -7], [7, 7, 7]);
   // 원본 메시는 정복된 상태라 서로 0.45cm 안쪽인 정점이 관절면
@@ -425,7 +443,12 @@
   $('swap').onclick = function () { this.textContent = document.body.classList.toggle('swap') ? '작게 보기' : '크게 보기'; };
   $('views').addEventListener('click', function (e) {
     if (!e.target.dataset.v) return;
-    zoomCam.position.copy(v(J.views[e.target.dataset.v]));
+    handView = e.target.dataset.v === 'hand';
+    if (handView) followHand(true);
+    else {
+      zoomCtl.target.copy(v(J.zoomTarget));
+      zoomCam.position.copy(v(J.views[e.target.dataset.v]));
+    }
     zoomCtl.update();
     pressView(e.target);
   });
@@ -434,10 +457,14 @@
 
   // ---- 술기 시범 ----
   var demo = null, techEl = $('tech'), stepsEl = $('steps');
-  J.techniques.forEach(function (t, i) { techEl.add(new Option(t.name, i)); });
+  var caution = document.createElement('optgroup'); caution.label = '비권장 술기 · 비교 전용';
+  J.techniques.forEach(function (t, i) { (t.warning ? caution : techEl).append(new Option(t.name, i)); });
+  if (caution.children.length) techEl.append(caution);
   function tech() { return J.techniques[techEl.value]; }
   function listSteps() {
     stopDemo(); stepsEl.textContent = '';
+    $('techWarning').hidden = !tech().warning;
+    $('techWarning').textContent = tech().warning || '';
     tech().steps.forEach(function (s, i) {
       var li = document.createElement('li'), b = document.createElement('button');
       b.textContent = s.text; b.onclick = function () { startStep(i, false); };
@@ -445,6 +472,7 @@
     });
   }
   function startStep(i, all) { // all: 끝까지 이어서 재생
+    if (tech().warning) st.warning = tech().warning;
     demo = { i: i, t: 0, all: all, from: Object.assign({}, st.pose || goal), force: trac.length(), share: J.pull.toward && trac.length() > 0.02 ? shareOf(trac) : 0 };
     Array.from(stepsEl.children).forEach(function (li, n) { li.firstChild.setAttribute('aria-pressed', n === i); });
     $('play').textContent = all ? '멈추기' : '처음부터 재생';
@@ -453,7 +481,7 @@
   function runDemo(dt) {
     if (!demo) return;
     var end = tech().steps.length - 1;
-    if (demo.all && st.status === 'reduced' && demo.i < end) startStep(end, true); // 정복되면 남은 정복 동작은 건너뛰고 고정으로
+    if (demo.all && !$('fullDemo').checked && st.status === 'reduced' && demo.i < end) startStep(end, true);
     var s = tech().steps[demo.i], x = Math.min(1, (demo.t += dt) / s.sec);
     for (var k in goal) { goal[k] = demo.from[k] + (s[k] - demo.from[k]) * x; $(k).value = goal[k]; }
     trac.copy(J.pull.toward ? pullAxis(demo.share + ((s.share || 0) - demo.share) * x) : v(J.pull.dir)).setLength(Math.max(1e-6, demo.force + (s.force - demo.force) * x));
@@ -461,7 +489,10 @@
     if (demo.all && demo.i + 1 < tech().steps.length) startStep(demo.i + 1, true);
     else stopDemo();
   }
-  techEl.onchange = listSteps;
+  techEl.onchange = function () {
+    if (st.warning) $('reset').onclick();
+    listSteps();
+  };
   $('play').onclick = function () {
     if (demo && demo.all) return stopDemo();
     $('reset').onclick(); if (J.demoSed) $('sed').checked = true; startStep(0, true);
@@ -565,6 +596,14 @@
   function pct(x) { return Math.round(x * 100) + '%'; }
   function message(force) {
     var m = $('msg');
+    if (st.warning) {
+      m.className = 'fail';
+      return '비권장 술기 · ' + (demo ? tech().steps[demo.i].text : st.warning);
+    }
+    if (demo && st.status === 'reduced') {
+      m.className = 'ok';
+      return '정복 후 시범 · ' + (demo.i + 1) + '단계 · ' + tech().steps[demo.i].text;
+    }
     m.className = st.status === 'reduced' ? 'ok' : st.status === 'failed' ? 'fail' : '';
     if (st.status === 'reduced') return '정복 성공. 소요 ' + st.time.toFixed(1) + '초, 최대 힘 ' + pct(st.peak) + (riskEl.checked ? ', 위험 누적 ' + pct(st.risk) : '') + '.';
     if (st.status === 'failed') return '실패. 무리한 힘으로 합병증(골절, 신경 손상) 위험 한계를 넘었습니다.';
@@ -698,14 +737,16 @@
     $('force').value = force; $('forceV').textContent = pct(force);
     $('res').value = st.resistance; $('resV').textContent = pct(st.resistance);
     $('prog').value = st.progress; $('progV').textContent = pct(st.progress);
-    $('risk').value = st.risk; $('riskV').textContent = pct(st.risk);
+    $('risk').hidden = !!st.warning;
+    $('risk').value = st.risk; $('riskV').textContent = st.warning ? '평가 제외' : pct(st.risk);
     $('press').value = hit.x; $('pressV').textContent = pct(hit.x);
     $('msg').textContent = message(force);
     $('gap').textContent = '관절면 어긋남 ' + (mov.position.distanceTo(seat) / META.scale * (J.shrink || 1)).toFixed(1) + ' cm' + (J.sizeNote ? ' · ' + J.sizeNote : '') + (pressed ? ' · 눌리는 곳: ' + where : '');
 
     zoomCam.layers.set(0); zoomCam.layers.enable($('veil').checked ? GHOST : SOLID);
     // 관절 앞 7cm까지만 그려 팔다리가 관절면을 가리지 않게 함
-    zoomCam.near = Math.max(0.5, zoomCam.position.distanceTo(zoomCtl.target) - 7);
+    if (handView) followHand(false);
+    zoomCam.near = Math.max(0.5, zoomCam.position.distanceTo(zoomCtl.target) - (handView ? 16 : 7));
     aim(); view(mainEl, eye, bgMain);
     view(zoomEl, zoomCam, bgZoom);
     requestAnimationFrame(frame);

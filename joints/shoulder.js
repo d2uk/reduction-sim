@@ -46,7 +46,7 @@ var JOINT = {
       { sec: 4, abd: 10, flex: 85, er: 50, force: 0.65, text: '견인을 유지하면서 외회전' },
       { sec: 10, abd: 10, flex: 85, er: 50, force: 0.65, text: '골두가 들어갈 때까지 견인과 외회전 유지' },
       { sec: 5, abd: 0, flex: 10, er: -50, force: 0, text: '팔을 내리고 내회전해 고정' }] },
-    { name: 'Kocher (합병증 위험이 커 하지 말 것)', steps: [
+    { name: 'Kocher (비권장)', warning: '골절 등 합병증 위험이 높아 시행하지 않습니다. 동작 비교용이며 위험 점수는 제공하지 않습니다.', steps: [
       { sec: 2, abd: 0, flex: 0, er: 0, force: 0, text: '팔을 몸통에 붙이고 팔꿈치를 90도 굽힘' },
       { sec: 7, abd: 0, flex: 0, er: 75, force: 0, text: '저항이 느껴질 때까지 천천히 외회전' },
       { sec: 12, abd: 0, flex: 40, er: 80, force: 0, text: '외회전을 유지한 채 팔꿈치를 앞쪽·안쪽으로 들어 올림' },

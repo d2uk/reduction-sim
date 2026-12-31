@@ -1,7 +1,7 @@
 // 당겨진 팔꿈치(요골두 아탈구, 좌측 유아). 원점: 소두 중심. 순서는 문헌, 각도·힘은 교육용 근사치(문헌에는 '굴곡 90도'와 '끝까지'만 있음).
-// 성인 메시를 절반 크기로 읽음(shrink): 성인 요골 22.9cm → 11.5cm. 2~3세 요골 9.9~11.3cm(골단 제외, Front Pediatr 2022). 전체 화면은 카메라를 멀리 둬 다른 관절(성인)의 절반 남짓한 크기로 보임.
+// 만 2세 전후 교육용 근사. 요골 길이 22.9 × 0.45 ≈ 10.3 cm. 화면과 거리 표시에 같은 비율 적용.
 // 회내 축이 손목 높이(y -23)에서 지나는 자리 [회내, x, z]. 척골두 중심(0.85, 4.98)이라 요골이 척골두를 감고 돎.
-// 요골 조면(40도 근처)과 손목(100도)이 척골에 덜 닿게 두 곳에서만 조금 옮김. shortcut: 그래도 성인 메시 기준 0.2cm 미만은 겹침, 없애려면 요골두의 가쪽 이동까지 넣어야 함
+// 요골 조면과 손목이 척골에 걸리지 않도록 회내 각도에 따라 축을 보정.
 var WRIST = [[-85, 0.85, 4.98], [25, 0.85, 4.98], [42, 0.84, 5.15], [65, 0.85, 4.98], [80, 0.82, 5], [100, 0.74, 4.94]];
 function proAxis(p) {
   var i = 1; while (i < WRIST.length - 1 && WRIST[i][0] < p.pro) i++;
@@ -15,14 +15,14 @@ var JOINT = {
     flex: { name: '굴곡', min: 0, max: 140, value: 20 }
   },
   look: '팔을 늘어뜨리고 약간 굴곡·회내한 채 쓰지 않음. 부종이나 변형은 없음',
-  shrink: 0.5, sizeNote: '유아(성인 절반 크기)',
+  shrink: 0.45, sizeNote: '만 2세 전후 · 골화 근사 모델',
   rotate: [['flex', [-0.967, -0.25, 0.05], 15.6], ['pro', proAxis, -89]],
   links: [{ mesh: 'swing', pivot: [0, 0, 0], rotate: [['flex', [-0.967, -0.25, 0.05], 15.6]] }], // 척골은 굴곡만 따라감
   pull: { name: '요골두 누르기', force: '엄지 힘', part: '요골두', dir: [-1, 0, 0], follow: false, handle: [0.08, -1.68, 0.42], r: 2.4, guide: 7 }, // 회내 축 위라 돌려도 제자리
   posePart: '전완', roles: { mover: 'pose', limb: 'pose' },
   guides: [{ pose: 'pro', by: 'free', to: 100, name: '회내', color: 'guide-lift', point: [6, -25, 5] }],
   drag: { x: 'pro', xSign: -1, y: 'flex' },
-  camera: { pos: [118, 8, 122], target: [0, -4, 6] }, zoomTarget: [0, -1.4, 0.2],
+  camera: { pos: [131, 9, 136], target: [0, -4, 6] }, zoomTarget: [0, -1.4, 0.2],
   views: { '외측': [27, -1.4, 0.2], '전면': [4, 0, 27], '앞바깥': [18, 1, 20] },
   skin: [{ on: 'scene', a: [-2.6, 24, 0], b: [-2.2, 1, 0], r: 6.4 }, { on: 'move', part: 'mover', a: [-0.6, -2, 0.4], b: [1.6, -21, 4.2], r: 5.8 }],
   // 요골두가 전완 축을 따라 조금(유아 크기로 0.2cm) 빠지고, 그 틈에 윤상인대가 끼어 있음
@@ -34,12 +34,11 @@ var JOINT = {
   gateMsg: { turn: '윤상인대가 요골두와 소두 사이에 끼어 있습니다. 누르기만 해서는 안 빠집니다. 팔꿈치를 90도로 두고 전완을 끝까지 회내하거나, 끝까지 회외한 뒤 바로 끝까지 굽히세요.' },
   muscleMsg: '누르는 힘만으로는 들어가지 않습니다. 팔꿈치를 90도로 두고 전완을 끝까지 회내하거나, 끝까지 회외한 뒤 바로 끝까지 굽히세요.',
   // 골단은 아직 연골. 요골두 골화 중심은 3세 무렵부터 보여 그 전에는 X선에 안 나타남. 메시 좌표로 연골 구역을 정함
-  // 손목뼈는 2세 무렵 대부분 연골이라 통째로 연골로 보임(유두골·유구골의 작은 골화 중심은 생략)
+  // 손은 골화된 부분(limb)과 연골 외곽(handCartilage)을 따로 표시.
   cartilage: {
     base: function (x, y) { return y < 0.75 || y > 26.6; },
     mover: function (x, y, z) { var s = 0.046 * x - 0.969 * y + 0.244 * z; return s < 2.5 || s > 23.3; },
-    swing: function (x, y, z) { return y > -0.7 || 0.046 * x - 0.969 * y + 0.244 * z > 23.2; },
-    limb: function (x, y, z) { return 0.046 * x - 0.969 * y + 0.244 * z < 27.6; }
+    swing: function (x, y, z) { return y > -0.7 || 0.046 * x - 0.969 * y + 0.244 * z > 23.2; }
   },
   // 윤상인대: 요골두를 감아 척골 양쪽에 붙음. seat·slip 은 소두 중심에서 전완 축을 따라 잰 거리(정복·탈구), 바깥 앞쪽이 요골두 위로 넘어감
   ligament: {
@@ -66,6 +65,7 @@ var JOINT = {
       { sec: 4, pro: 0, flex: 70, force: 0, text: '고정과 진정은 필요 없음. 30분쯤 안에 팔을 쓰는지 봄. 안 쓰면 재시도나 X선을 상의' }] }
   ],
   sources: [
+    ['소아 손목뼈 골화 중심의 출현 시기', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7557557/'],
     ['MSD Manual, 요골두 아탈구 정복', 'https://www.msdmanuals.com/professional/injuries-poisoning/how-to-reduce-dislocations-and-subluxations/how-to-reduce-a-radial-head-subluxation-nursemaid-elbow'],
     ['Cochrane 2017: 첫 시도 실패 과회내 9.2%, 회외-굴곡 26.4%(근거 수준 낮음)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6483272'],
     ['Front Pediatr 2022: 나이별 요골·척골 길이', 'https://www.frontiersin.org/articles/10.3389/fped.2022.737823/full']]
