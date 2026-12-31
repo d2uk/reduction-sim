@@ -180,7 +180,7 @@
     handButton.setAttribute('aria-pressed', 'false'); $('views').append(handButton);
   }
   function followHand(reset) {
-    handTarget.set(3.6, -32.4, 7.5).applyQuaternion(mov.quaternion).add(mov.position);
+    handTarget.fromArray(META.handFocus || [3.6, -32.4, 7.5]).applyQuaternion(mov.quaternion).add(mov.position);
     if (reset) zoomCam.position.set(0, 8, 34).applyQuaternion(mov.quaternion).add(handTarget);
     else zoomCam.position.sub(zoomCtl.target).add(handTarget);
     zoomCtl.target.copy(handTarget);
